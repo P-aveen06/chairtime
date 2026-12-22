@@ -1,5 +1,6 @@
-import { badRequest, notFound } from "../../shared/errors.js";
-import { readId, readText, readWholeNumber } from "../../shared/validation.js";
+import { badRequest, conflict, notFound } from "../../shared/errors.js";
+import { updateRow } from "../../shared/sql.js";
+import { readChanges, readId, readText, readWholeNumber } from "../../shared/validation.js";
 
 export const tables = `
     CREATE TABLE IF NOT EXISTS services (
@@ -12,12 +13,13 @@ export const tables = `
 `;
 
 export function routes(api, db) {
-    api.get("/services", (_request, response) => {
+    api.get("/services", (request, response) => {
+        const archived = request.query.archived === "true";
         const services = db.prepare(`
             SELECT id, name, minutes, priceCents, archived
-            FROM services
+            FROM services WHERE archived = ?
             ORDER BY name COLLATE NOCASE, name
-        `).all().map((service) => ({ ...service, archived: Boolean(service.archived) }));
+        `).all(archived ? 1 : 0).map((service) => ({ ...service, archived: Boolean(service.archived) }));
         response.json(services);
     });
 
@@ -41,6 +43,7 @@ export function routes(api, db) {
             throw badRequest("minutes must be a multiple of 5");
         }
         const cleanPriceCents = readWholeNumber({ priceCents }, "priceCents", { min: 0 });
+        assertUniqueName(db, cleanName);
         const result = db.prepare(`
             INSERT INTO services (name, minutes, priceCents) VALUES (?, ?, ?)
         `).run(cleanName, cleanMinutes, cleanPriceCents);
@@ -52,4 +55,42 @@ export function routes(api, db) {
             archived: false,
         });
     });
+
+    api.patch("/services/:id", (request, response) => {
+        const id = readId(request.params, "id");
+        if (!db.prepare("SELECT id FROM services WHERE id = ?").get(id)) {
+            throw notFound("Service not found");
+        }
+        const changes = readChanges(request.body, {
+            name: readText,
+            minutes: (body, field) => {
+                const minutes = readWholeNumber(body, field, { min: 5, max: 480 });
+                if (minutes % 5 !== 0) {
+                    throw badRequest("minutes must be a multiple of 5");
+                }
+                return minutes;
+            },
+            priceCents: (body, field) => readWholeNumber(body, field, { min: 0 }),
+            archived: (body, field) => {
+                if (typeof body[field] !== "boolean") {
+                    throw badRequest("archived must be true or false");
+                }
+                return body[field] ? 1 : 0;
+            },
+        });
+        if (changes.name !== undefined) {
+            assertUniqueName(db, changes.name, id);
+        }
+        const service = updateRow(db, "services", id, changes);
+        response.json({ ...service, archived: Boolean(service.archived) });
+    });
+}
+
+function assertUniqueName(db, name, exceptId) {
+    const duplicate = exceptId === undefined
+        ? db.prepare("SELECT id FROM services WHERE name = ? COLLATE NOCASE").get(name)
+        : db.prepare("SELECT id FROM services WHERE name = ? COLLATE NOCASE AND id != ?").get(name, exceptId);
+    if (duplicate) {
+        throw conflict("Service already exists");
+    }
 }

@@ -54,3 +54,44 @@ test("service creation validates duration bounds, whole numbers, and five-minute
         });
     }
 });
+
+test("services can be updated, archived, restored, and filtered", async (t) => {
+    const request = await startApp(t);
+    const created = await request("POST", "/api/services", { name: "Wash", minutes: 30, priceCents: 1200 });
+    const id = created.body.id;
+    let current = created.body;
+    for (const [field, value] of [["name", "Updated Wash"], ["minutes", 45], ["priceCents", 1500], ["archived", true], ["archived", false]]) {
+        const result = await request("PATCH", `/api/services/${id}`, { [field]: value });
+        assert.equal(result.status, 200);
+        current = { ...current, [field]: value };
+        assert.deepEqual(result.body, current);
+        assert.deepEqual((await request("GET", `/api/services/${id}`)).body, current);
+    }
+    const second = await request("POST", "/api/services", { name: "Other", minutes: 30, priceCents: 1000 });
+    await request("PATCH", `/api/services/${second.body.id}`, { archived: true });
+    assert.deepEqual((await request("GET", "/api/services")).body.map(({ name }) => name), ["Updated Wash"]);
+    assert.deepEqual((await request("GET", "/api/services?archived=true")).body.map(({ name, archived }) => ({ name, archived })), [{ name: "Other", archived: true }]);
+});
+
+test("service names are unique regardless of case, including archived services", async (t) => {
+    const request = await startApp(t);
+    const first = await request("POST", "/api/services", { name: "Color Service", minutes: 30, priceCents: 1000 });
+    const target = await request("POST", "/api/services", { name: "Another", minutes: 45, priceCents: 1500 });
+    const duplicate = { error: "Service already exists" };
+    assert.deepEqual(await request("POST", "/api/services", { name: "cOlOr sErViCe", minutes: 30, priceCents: 1000 }), { status: 409, body: duplicate });
+    assert.deepEqual(await request("PATCH", `/api/services/${target.body.id}`, { name: "COLOR SERVICE" }), { status: 409, body: duplicate });
+    await request("PATCH", `/api/services/${first.body.id}`, { archived: true });
+    assert.deepEqual(await request("POST", "/api/services", { name: "color service", minutes: 30, priceCents: 1000 }), { status: 409, body: duplicate });
+    assert.deepEqual(await request("PATCH", `/api/services/${target.body.id}`, { name: "Color Service" }), { status: 409, body: duplicate });
+    assert.equal((await request("POST", "/api/services", { name: "Unique", minutes: 30, priceCents: 1000 })).status, 201);
+});
+
+test("invalid service updates and missing services leave data unchanged", async (t) => {
+    const request = await startApp(t);
+    const created = await request("POST", "/api/services", { name: "Original Service", minutes: 30, priceCents: 1000 });
+    const unchanged = created.body;
+    assert.deepEqual(await request("PATCH", `/api/services/${created.body.id}`, { name: "" }), { status: 400, body: { error: "name is required" } });
+    assert.deepEqual(await request("PATCH", `/api/services/${created.body.id}`, { archived: "yes" }), { status: 400, body: { error: "archived must be true or false" } });
+    assert.deepEqual((await request("GET", `/api/services/${created.body.id}`)).body, unchanged);
+    assert.deepEqual(await request("PATCH", "/api/services/99", { name: "Original Service" }), { status: 404, body: { error: "Service not found" } });
+});
