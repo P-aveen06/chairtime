@@ -1,0 +1,15 @@
+{
+    "name": "@chairtime/server",
+    "version": "0.1.0",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "dev": "node --watch src/index.js",
+        "start": "node src/index.js --serve-web",
+        "test": "node --test",
+        "test:coverage": "cd .. && mkdir -p server/coverage && node --test --experimental-test-coverage --test-coverage-include='server/src/**/*.js' --test-coverage-lines=80 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=server/coverage/lcov.info server/test/*.test.js"
+    },
+    "dependencies": {
+        "express": "5.3.0"
+    }
+}

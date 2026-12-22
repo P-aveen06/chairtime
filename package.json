@@ -1,0 +1,25 @@
+{
+    "name": "chairtime",
+    "version": "0.1.0",
+    "private": true,
+    "type": "module",
+    "engines": {
+        "node": ">=22.22.2 <23"
+    },
+    "workspaces": ["server", "web"],
+    "scripts": {
+        "dev": "concurrently --kill-others --names api,web \"npm run dev --workspace server\" \"npm run dev --workspace web\"",
+        "start": "npm run build --workspace web && npm start --workspace server",
+        "test": "npm test --workspaces",
+        "test:coverage": "npm run test:coverage --workspace server && npm run test:coverage --workspace web",
+        "lint": "eslint ."
+    },
+    "devDependencies": {
+        "@eslint/js": "10.0.1",
+        "concurrently": "10.1.0",
+        "eslint": "10.17.0",
+        "eslint-plugin-react-hooks": "7.1.1",
+        "eslint-plugin-sonarjs": "4.2.3",
+        "globals": "17.15.0"
+    }
+}
