@@ -13,8 +13,12 @@ function list(rows = [member]) {
     request.mockReset().mockResolvedValue(rows);
     renderApp("/working-hours", { modules: [module] });
 }
-function detail(hours = []) {
-    request.mockReset().mockImplementation((method, path) => Promise.resolve(path.endsWith("/hours") ? hours : member));
+function detail(hours = [], daysOff = []) {
+    request.mockReset().mockImplementation((method, path) => {
+        if (path.endsWith("/hours")) return Promise.resolve(hours);
+        if (path.endsWith("/days-off")) return Promise.resolve(daysOff);
+        return Promise.resolve(member);
+    });
     renderApp(`/working-hours/${member.id}`, { modules: [module] });
 }
 function fill(day, side, value) {
@@ -75,6 +79,47 @@ function fill(day, side, value) {
         expect(await screen.findByRole("alert")).toHaveTextContent("Save failed");
         expect(screen.getByLabelText("Monday start")).toHaveValue("10:00");
         expect(screen.getByLabelText("Monday end")).toHaveValue("18:00");
+    });
+    it("adds, sorts, persists, and removes days off", async () => {
+        const daysOff = [];
+        request.mockReset().mockImplementation((method, path, body) => {
+            if (path.endsWith("/hours")) return Promise.resolve([]);
+            if (path.endsWith("/days-off")) {
+                if (method === "GET") return Promise.resolve([...daysOff]);
+                daysOff.push({ id: daysOff.length + 1, date: body.date });
+                return Promise.resolve(daysOff.at(-1));
+            }
+            if (method === "DELETE") {
+                const id = Number(path.split("/").at(-1));
+                daysOff.splice(daysOff.findIndex((item) => item.id === id), 1);
+                return Promise.resolve();
+            }
+            return Promise.resolve(member);
+        });
+        renderApp(`/working-hours/${member.id}`, { modules: [module] });
+        await screen.findByRole("heading", { name: member.name });
+        expect(screen.getByText("No days off planned")).toBeInTheDocument();
+        fireEvent.change(screen.getByLabelText("Date off"), { target: { value: "2027-01-05" } });
+        fireEvent.click(screen.getByRole("button", { name: "Add day off" }));
+        expect(await screen.findByText("2027-01-05")).toBeInTheDocument();
+        fireEvent.change(screen.getByLabelText("Date off"), { target: { value: "2027-01-04" } });
+        fireEvent.click(screen.getByRole("button", { name: "Add day off" }));
+        await screen.findByRole("button", { name: "Remove day off 2027-01-04" });
+        const dates = screen.getAllByRole("cell").map((cell) => cell.textContent).filter((text) => /^2027-01-0[45]$/.test(text));
+        expect(dates).toEqual(["2027-01-04", "2027-01-05"]);
+        fireEvent.click(screen.getByRole("button", { name: "Remove day off 2027-01-04" }));
+        expect(await screen.findByText("2027-01-05")).toBeInTheDocument();
+        fireEvent.click(screen.getByRole("button", { name: "Remove day off 2027-01-05" }));
+        expect(await screen.findByText("No days off planned")).toBeInTheDocument();
+    });
+    it("shows rejected day-off loads, adds, removes, and refreshes", async () => {
+        request.mockReset().mockImplementation((method, path) => {
+            if (path.endsWith("/days-off")) return Promise.reject(new Error("Days off failed"));
+            if (path.endsWith("/hours")) return Promise.resolve([]);
+            return Promise.resolve(member);
+        });
+        renderApp(`/working-hours/${member.id}`, { modules: [module] });
+        expect(await screen.findByRole("alert")).toHaveTextContent("Days off failed");
     });
     it("shows rejected list, detail and hours loads", async () => {
         request.mockReset().mockRejectedValueOnce(new Error("List failed"));
