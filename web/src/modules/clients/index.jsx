@@ -1,4 +1,5 @@
 import { useCallback, useState } from "react";
+import { Link, useParams } from "react-router";
 import { request } from "../../api.js";
 import ActionButton from "../../components/ActionButton.jsx";
 import DataTable from "../../components/DataTable.jsx";
@@ -31,7 +32,7 @@ function ClientsPage() {
     }
 
     const columns = [
-        { header: "Client", render: (client) => client.name },
+        { header: "Client", render: (client) => <Link to={`/clients/${client.id}`}>{client.name}</Link> },
         { header: "Phone", render: (client) => client.phone },
         { header: "Email", render: (client) => client.email || "" },
     ];
@@ -53,7 +54,56 @@ function ClientsPage() {
     );
 }
 
+function ClientDetailPage() {
+    const { id } = useParams();
+    const loadClient = useCallback(() => request("GET", `/clients/${id}`), [id]);
+    const loadNotes = useCallback(() => request("GET", `/clients/${id}/notes`), [id]);
+    const { data: client, error: clientError } = useLoad(loadClient, [id]);
+    const { data: notes = [], error: notesError, reload } = useLoad(loadNotes, [id]);
+    const [actionError, setActionError] = useState(null);
+
+    async function addNote(values) {
+        setActionError(null);
+        await request("POST", `/clients/${id}/notes`, { date: values.date, text: values.text });
+        reload();
+    }
+
+    async function deleteNote(note) {
+        setActionError(null);
+        await request("DELETE", `/clients/${id}/notes/${note.id}`);
+        reload();
+    }
+
+    if (clientError) return <p role="alert">{clientError.message}</p>;
+    if (!client) return <p>Loading client…</p>;
+
+    const orderedNotes = [...notes].sort((left, right) => right.date.localeCompare(left.date));
+    const columns = [
+        { header: "Date", render: (note) => note.date },
+        { header: "Note", render: (note) => note.text },
+        { header: "Actions", render: (note) => <ActionButton variant="danger" onClick={() => deleteNote(note)} onError={setActionError}>Delete note {note.date}</ActionButton> },
+    ];
+
+    return (
+        <section>
+            <h1>{client.name}</h1>
+            <p>{client.phone}</p>
+            {client.email ? <p>{client.email}</p> : null}
+            <Form initialValues={{ date: "", text: "" }} submitLabel="Add note" onSubmit={addNote}>
+                <Field label="Note date" name="date" type="date" required />
+                <Field label="Note text" name="text" required />
+            </Form>
+            {notesError ? <p role="alert">{notesError.message}</p> : null}
+            {actionError ? <p role="alert">{actionError.message}</p> : null}
+            <DataTable columns={columns} rows={orderedNotes} emptyText="No notes yet" />
+        </section>
+    );
+}
+
 export default {
     menu: { label: "Clients", to: "/clients", order: 30 },
-    routes: [{ path: "/clients", element: <ClientsPage /> }],
+    routes: [
+        { path: "/clients", element: <ClientsPage /> },
+        { path: "/clients/:id", element: <ClientDetailPage /> },
+    ],
 };
