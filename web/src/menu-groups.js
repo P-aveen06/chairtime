@@ -36,7 +36,7 @@ export function groupMenu(menu) {
     const groups = [];
     for (const item of menu) {
         const definition = definitions.find((group) => Object.hasOwn(group.pages, item.to));
-        const title = definition?.title ?? "More";
+        const title = definition ? definition.title : "More";
         let group = groups.find((candidate) => candidate.title === title);
         if (!group) {
             group = { title, entries: [] };

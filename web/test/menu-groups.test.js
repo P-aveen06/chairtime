@@ -15,6 +15,20 @@ describe("groupMenu", () => {
         expect(groups[0].entries.map((item) => item.picture)).toEqual([pictures.dot, pictures.dot]);
     });
 
+    it("keeps fixed entries in menu order with groups anchored at their first page", () => {
+        const menu = [
+            "/today", "/calendar", "/bookings", "/services", "/clients", "/week", "/waiting-list",
+            "/payments", "/staff", "/reminders", "/reports",
+        ].map(entry);
+        const groups = groupMenu(menu);
+
+        expect(groups.map((group) => group.title)).toEqual([null, "Appointments", "Salon", "People", "Money"]);
+        expect(groups.flatMap((group) => group.entries.map((item) => item.to))).toEqual([
+            "/today", "/calendar", "/bookings", "/week", "/waiting-list",
+            "/services", "/staff", "/clients", "/reminders", "/payments", "/reports",
+        ]);
+    });
+
     it("returns no groups for an empty menu and omits absent mapped pages", () => {
         expect(groupMenu([])).toEqual([]);
         expect(groupMenu([entry("/waiting-list")]).flatMap((group) => group.entries.map((item) => item.to))).toEqual(["/waiting-list"]);
