@@ -1,10 +1,46 @@
 import { useCallback, useState } from "react";
+import { Link } from "react-router";
 import { request } from "../../api.js";
 import ActionButton from "../../components/ActionButton.jsx";
 import DataTable from "../../components/DataTable.jsx";
 import Field from "../../components/Field.jsx";
 import Form from "../../components/Form.jsx";
 import { useLoad } from "../../hooks/use-load.js";
+
+function DayBookingsPage() {
+    const [bookings, setBookings] = useState(null);
+    const [error, setError] = useState(null);
+
+    async function showDay(values) {
+        if (!values.date) throw new Error("date is required");
+        setError(null);
+        const rows = await request("GET", `/bookings?date=${encodeURIComponent(values.date)}`);
+        setBookings(rows);
+    }
+
+    async function cancel(booking) {
+        await request("POST", `/bookings/${booking.id}/cancel`);
+        setBookings((current) => current.map((item) => item.id === booking.id ? { ...item, status: "cancelled" } : item));
+    }
+
+    const columns = [
+        { header: "Client", render: (booking) => booking.clientName },
+        { header: "Staff member", render: (booking) => booking.staffName },
+        { header: "Service", render: (booking) => booking.serviceName },
+        { header: "Time", render: (booking) => `${booking.start} to ${booking.end}` },
+        { header: "Status", render: (booking) => booking.status === "cancelled" ? "Cancelled" : <ActionButton variant="danger" onClick={() => cancel(booking)} onError={setError}>Cancel {booking.clientName} {booking.start}</ActionButton> },
+    ];
+    const ordered = bookings?.slice().sort((a, b) => a.start.localeCompare(b.start));
+
+    return <section>
+        <h1>Day view</h1>
+        <Form initialValues={{ date: "" }} submitLabel="Show day" onSubmit={showDay} resetOnSuccess={false}>
+            <Field label="Day" name="date" type="date" />
+        </Form>
+        {error ? <p role="alert">{error.message}</p> : null}
+        {bookings !== null ? <DataTable columns={columns} rows={ordered} emptyText="No bookings on this day" /> : null}
+    </section>;
+}
 
 function BookingsPage() {
     const loadClients = useCallback(() => request("GET", "/clients"), []);
@@ -50,6 +86,7 @@ function BookingsPage() {
 
     return <section>
         <h1>Bookings</h1>
+        <Link to="/bookings/day">See a day</Link>
         <Form initialValues={{ client: "", staff: "", service: "", date: "", start: "" }} submitLabel="Book" onSubmit={book} resetOnSuccess={false}>
             <Field label="Client" name="client" required suggestions={clients.map((item) => item.name)} />
             <Field label="Staff member" name="staff" required suggestions={staff.map((item) => item.name)} />
@@ -64,4 +101,4 @@ function BookingsPage() {
     </section>;
 }
 
-export default { menu: { label: "Bookings", to: "/bookings", order: 5 }, routes: [{ path: "/bookings", element: <BookingsPage /> }] };
+export default { menu: { label: "Bookings", to: "/bookings", order: 5 }, routes: [{ path: "/bookings", element: <BookingsPage /> }, { path: "/bookings/day", element: <DayBookingsPage /> }] };
