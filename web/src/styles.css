@@ -44,7 +44,9 @@ h1, h2, .brand {
 }
 
 .brand {
-    display: inline-block;
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
     padding: 0.25rem 0.625rem 0.75rem;
     color: var(--accent);
     font-size: 1.625rem;
@@ -59,11 +61,40 @@ h1, h2, .brand {
 }
 
 .site-header nav a {
+    display: flex;
     flex: none;
+    align-items: center;
+    gap: 0.625rem;
     padding: 0.4rem 0.75rem;
     border-radius: 999px;
     color: var(--nav-text);
     text-decoration: none;
+}
+
+.menu-group {
+    display: flex;
+    flex: none;
+    gap: 0.125rem;
+}
+
+.menu-title {
+    display: none;
+    margin: 0;
+    padding: 0.75rem 0.75rem 0.25rem;
+    color: var(--nav-title);
+    font-size: 0.75rem;
+    font-weight: 600;
+}
+
+.menu-picture {
+    flex: none;
+    width: 1.125rem;
+    height: 1.125rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.75;
+    stroke-linecap: round;
+    stroke-linejoin: round;
 }
 
 .site-header nav a[aria-current="page"] {
@@ -308,8 +339,11 @@ th {
         overflow-y: auto;
         border-radius: 1.5rem;
     }
-    .site-header nav {
+    .site-header nav, .menu-group {
         flex-direction: column;
+    }
+    .menu-title {
+        display: block;
     }
     .app > main {
         max-width: 78rem;
