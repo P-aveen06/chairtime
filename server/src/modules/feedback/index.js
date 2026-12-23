@@ -11,6 +11,33 @@ export const tables = `
 `;
 
 export function routes(api, db) {
+    api.get("/feedback/summary", (request, response) => {
+        const from = readDate(request.query, "from", { optional: true });
+        const to = readDate(request.query, "to", { optional: true });
+        const conditions = [];
+        const values = [];
+        if (from !== null) {
+            conditions.push("date >= ?");
+            values.push(from);
+        }
+        if (to !== null) {
+            conditions.push("date <= ?");
+            values.push(to);
+        }
+        const where = conditions.length === 0 ? "" : ` WHERE ${conditions.join(" AND ")}`;
+        const rows = db.prepare(`SELECT score, COUNT(*) AS count FROM feedback${where} GROUP BY score`).all(...values);
+        const scores = [5, 4, 3, 2, 1].map((score) => ({ score, count: 0 }));
+        let count = 0;
+        let total = 0;
+        for (const row of rows) {
+            const scoreCount = Number(row.count);
+            scores.find((entry) => entry.score === row.score).count = scoreCount;
+            count += scoreCount;
+            total += row.score * scoreCount;
+        }
+        response.json({ count, average: count === 0 ? null : Math.round((total / count) * 10) / 10, scores });
+    });
+
     api.get("/feedback", (_request, response) => {
         response.json(db.prepare("SELECT id, date, score, comment FROM feedback ORDER BY date DESC, id DESC").all());
     });

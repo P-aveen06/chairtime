@@ -39,6 +39,41 @@ test("feedback validates date, score bounds and comment length", async (t) => {
     assert.equal(saved.body.comment.length, 500);
 });
 
+test("feedback summary aggregates scores and handles empty results", async (t) => {
+    const request = await startApp(t);
+    assert.deepEqual((await request("GET", "/api/feedback/summary")).body, {
+        count: 0, average: null,
+        scores: [5, 4, 3, 2, 1].map((score) => ({ score, count: 0 })),
+    });
+    for (const score of [5, 4, 4, 2, 1]) {
+        await request("POST", "/api/feedback", feedback(score));
+    }
+    assert.deepEqual((await request("GET", "/api/feedback/summary")).body, {
+        count: 5, average: 3.2,
+        scores: [{ score: 5, count: 1 }, { score: 4, count: 2 }, { score: 3, count: 0 }, { score: 2, count: 1 }, { score: 1, count: 1 }],
+    });
+});
+
+test("feedback summary filters inclusively and accepts independent optional bounds", async (t) => {
+    const request = await startApp(t);
+    for (const [date, score] of [["2026-12-31", 1], ["2027-01-01", 5], ["2027-01-31", 4], ["2027-02-01", 1]]) {
+        await request("POST", "/api/feedback", feedback(score, date));
+    }
+    assert.equal((await request("GET", "/api/feedback/summary?from=2027-01-01&to=2027-01-31")).body.count, 2);
+    assert.equal((await request("GET", "/api/feedback/summary?from=2027-01-31")).body.count, 2);
+    assert.equal((await request("GET", "/api/feedback/summary?to=2027-01-01")).body.count, 2);
+    assert.equal((await request("GET", "/api/feedback/summary")).body.count, 4);
+});
+
+test("feedback summary rejects invalid from and to dates", async (t) => {
+    const request = await startApp(t);
+    for (const query of ["from=2027-02-30", "to=2027-02-30"]) {
+        const result = await request("GET", `/api/feedback/summary?${query}`);
+        assert.equal(result.status, 400);
+        assert.equal(typeof result.body.error, "string");
+    }
+});
+
 test("feedback can be deleted and missing feedback returns 404", async (t) => {
     const request = await startApp(t);
     const created = await request("POST", "/api/feedback", feedback());
