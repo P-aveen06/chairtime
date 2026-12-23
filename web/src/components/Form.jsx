@@ -2,7 +2,7 @@ import { useState } from "react";
 import { FormContext } from "./form-context.js";
 import Notice from "./Notice.jsx";
 
-export default function Form({ initialValues, children, submitLabel, onSubmit, onCancel }) {
+export default function Form({ initialValues, children, submitLabel, onSubmit, onCancel, resetOnSuccess = true }) {
     const [values, setValues] = useState(initialValues);
     const [error, setError] = useState(null);
     const [sending, setSending] = useState(false);
@@ -17,7 +17,7 @@ export default function Form({ initialValues, children, submitLabel, onSubmit, o
         setSending(true);
         try {
             await onSubmit(values);
-            setValues(initialValues);
+            if (resetOnSuccess) setValues(initialValues);
         } catch (failure) {
             setError(failure.message);
         } finally {

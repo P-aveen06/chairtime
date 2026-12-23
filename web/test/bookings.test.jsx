@@ -46,15 +46,29 @@ describe("Bookings module", () => {
         expect(await screen.findByText(client.name)).toBeInTheDocument();
         expect(screen.getByText("10:00 to 10:45")).toBeInTheDocument();
     });
-    it("shows API conflicts and permits a later non-overlapping booking", async () => {
+    it("retains values after success, shows an overlapping conflict, then permits a non-overlapping booking", async () => {
         setup();
+        request.mockResolvedValueOnce(booking).mockResolvedValueOnce([booking]);
+        await fillAndSubmit();
+        expect(await screen.findByText("Booked 10:00 to 10:45")).toBeInTheDocument();
+        expect(screen.getByLabelText("Client")).toHaveValue(client.name);
+        expect(screen.getByLabelText("Staff member")).toHaveValue(member.name);
+        expect(screen.getByLabelText("Service")).toHaveValue(service.name);
+        expect(screen.getByLabelText("Booking date")).toHaveValue("2027-01-04");
+
         request.mockRejectedValueOnce(new Error("This time is already booked"));
-        await fillAndSubmit({ start: "10:30" });
+        fireEvent.change(screen.getByLabelText("Start time"), { target: { value: "10:30" } });
+        fireEvent.click(screen.getByRole("button", { name: "Book" }));
         expect(await screen.findByText("This time is already booked")).toBeInTheDocument();
         expect(screen.getByLabelText("Start time")).toHaveValue("10:30");
+        expect(screen.getByLabelText("Client")).toHaveValue(client.name);
+
         request.mockResolvedValueOnce({ ...booking, start: "11:00", end: "11:45" }).mockResolvedValueOnce([]);
-        await fillAndSubmit({ start: "11:00" });
+        fireEvent.change(screen.getByLabelText("Start time"), { target: { value: "11:00" } });
+        fireEvent.click(screen.getByRole("button", { name: "Book" }));
         expect(await screen.findByText("Booked 11:00 to 11:45")).toBeInTheDocument();
+        expect(request).toHaveBeenCalledWith("POST", "/bookings", { clientId: 11, staffId: 22, serviceId: 33, date: "2027-01-04", start: "10:30" });
+        expect(request).toHaveBeenCalledWith("POST", "/bookings", { clientId: 11, staffId: 22, serviceId: 33, date: "2027-01-04", start: "11:00" });
     });
     it.each([["clientName", "No Such Client", "No client with that name"], ["staffName", "No Such Staff", "No staff member with that name"], ["serviceName", "No Such Service", "No service with that name"]])("rejects unmatched %s", async (key, value, message) => {
         setup();

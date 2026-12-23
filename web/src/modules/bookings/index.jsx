@@ -50,7 +50,7 @@ function BookingsPage() {
 
     return <section>
         <h1>Bookings</h1>
-        <Form initialValues={{ client: "", staff: "", service: "", date: "", start: "" }} submitLabel="Book" onSubmit={book}>
+        <Form initialValues={{ client: "", staff: "", service: "", date: "", start: "" }} submitLabel="Book" onSubmit={book} resetOnSuccess={false}>
             <Field label="Client" name="client" required suggestions={clients.map((item) => item.name)} />
             <Field label="Staff member" name="staff" required suggestions={staff.map((item) => item.name)} />
             <Field label="Service" name="service" required suggestions={services.map((item) => item.name)} />
