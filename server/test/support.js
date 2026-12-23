@@ -27,7 +27,7 @@ export async function startApp(t, options = {}) {
     });
     const { port } = server.address();
 
-    return async function request(method, path, body) {
+    const request = async function request(method, path, body) {
         const response = await fetch(`http://127.0.0.1:${port}${path}`, {
             method,
             headers: body === undefined ? {} : { "content-type": "application/json" },
@@ -36,6 +36,8 @@ export async function startApp(t, options = {}) {
         const text = await response.text();
         return { status: response.status, body: text === "" ? undefined : decodeBody(text, response) };
     };
+    request.db = db;
+    return request;
 }
 
 // Runs `use` with a new folder in the system temp dir, and deletes the folder when the test ends.
