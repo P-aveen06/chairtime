@@ -1,5 +1,12 @@
-import { conflict } from "../../shared/errors.js";
-import { readDate, readText } from "../../shared/validation.js";
+import { conflict, notFound } from "../../shared/errors.js";
+import { readChoice, readDate, readId, readText } from "../../shared/validation.js";
+
+const STATUSES = ["waiting", "offered", "booked"];
+const ALLOWED_MOVES = {
+    waiting: ["offered"],
+    offered: ["booked", "waiting"],
+    booked: [],
+};
 
 export const tables = `
     CREATE TABLE IF NOT EXISTS waiting_list (
@@ -13,12 +20,28 @@ export const tables = `
 `;
 
 export function routes(api, db) {
-    api.get("/waiting-list", (_request, response) => {
+    api.get("/waiting-list", (request, response) => {
+        const status = readChoice(request.query, "status", STATUSES, { fallback: "waiting" });
         response.json(db.prepare(`
             SELECT id, name, phone, wants, askedOn, status
             FROM waiting_list
+            WHERE status = ?
             ORDER BY askedOn, id
-        `).all());
+        `).all(status));
+    });
+
+    api.post("/waiting-list/:id/status", (request, response) => {
+        const id = readId(request.params, "id");
+        const status = readChoice(request.body, "status", STATUSES);
+        const current = db.prepare("SELECT status FROM waiting_list WHERE id = ?").get(id);
+        if (!current) {
+            throw notFound("Entry not found");
+        }
+        if (!ALLOWED_MOVES[current.status].includes(status)) {
+            throw conflict(`Status change not allowed: ${current.status} to ${status}`);
+        }
+        db.prepare("UPDATE waiting_list SET status = ? WHERE id = ?").run(status, id);
+        response.json(db.prepare("SELECT id, name, phone, wants, askedOn, status FROM waiting_list WHERE id = ?").get(id));
     });
 
     api.post("/waiting-list", (request, response) => {
