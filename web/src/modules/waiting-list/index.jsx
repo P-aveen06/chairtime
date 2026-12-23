@@ -23,10 +23,10 @@ function WaitingListPage() {
     }
 
     const columns = [
-        { header: "Name", render: (entry) => `${entry.name} ` },
-        { header: "Phone", render: (entry) => `${entry.phone} ` },
-        { header: "Wants", render: (entry) => `${entry.wants} ` },
-        { header: "Asked on", render: (entry) => `${entry.askedOn} ` },
+        { header: "Name", render: (entry) => <>{entry.name}<span> </span></> },
+        { header: "Phone", render: (entry) => <>{entry.phone}<span> </span></> },
+        { header: "Wants", render: (entry) => <>{entry.wants}<span> </span></> },
+        { header: "Asked on", render: (entry) => <>{entry.askedOn}<span> </span></> },
     ];
 
     return (

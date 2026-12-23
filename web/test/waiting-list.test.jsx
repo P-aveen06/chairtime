@@ -30,6 +30,7 @@ describe("Waiting list module", () => {
         setup([{ id: 2, name: "Taylor Newer", phone: "555 0134", wants: "Color", askedOn: "2027-01-04" }, { id: 3, name: "Robin Longwait", phone: "555 0133", wants: "Trim", askedOn: "2027-01-03" }]);
         const rows = await screen.findAllByRole("row");
         expect(rows[1]).toHaveTextContent("Robin Longwait 555 0133 Trim 2027-01-03");
+        expect(rows[1]).toHaveTextContent("Robin Longwait 555 0133 Trim 2027-01-03");
         expect(rows[2]).toHaveTextContent("Taylor Newer 555 0134 Color 2027-01-04");
         expect(document.querySelector("tbody")).toHaveTextContent("Robin Longwait 555 0133 Trim 2027-01-03 Taylor Newer 555 0134 Color 2027-01-04");
     });
