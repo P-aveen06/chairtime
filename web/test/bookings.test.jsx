@@ -88,6 +88,49 @@ describe("Bookings module", () => {
         expect(screen.getByLabelText("Client")).toHaveValue(client.name);
         expect(screen.getByLabelText("Booking date")).toHaveValue("2027-01-04");
     });
+    it("links to day view and validates an empty date", async () => {
+        setup();
+        expect(await screen.findByRole("link", { name: "See a day" })).toHaveAttribute("href", "/bookings/day");
+        renderApp("/bookings/day", { modules: [bookingsModule] });
+        expect(screen.getByRole("heading", { name: "Day view" })).toBeInTheDocument();
+        fireEvent.click(screen.getByRole("button", { name: "Show day" }));
+        expect(await screen.findByText("date is required")).toBeInTheDocument();
+    });
+    it("shows empty days and retains the entered date after a rejected load", async () => {
+        request.mockReset();
+        renderApp("/bookings/day", { modules: [bookingsModule] });
+        fireEvent.change(screen.getByLabelText("Day"), { target: { value: "2027-01-05" } });
+        request.mockResolvedValueOnce([]);
+        fireEvent.click(screen.getByRole("button", { name: "Show day" }));
+        expect(await screen.findByText("No bookings on this day")).toBeInTheDocument();
+        fireEvent.change(screen.getByLabelText("Day"), { target: { value: "2027-01-06" } });
+        request.mockRejectedValueOnce(new Error("Day unavailable"));
+        fireEvent.click(screen.getByRole("button", { name: "Show day" }));
+        expect(await screen.findByText("Day unavailable")).toBeInTheDocument();
+        expect(screen.getByLabelText("Day")).toHaveValue("2027-01-06");
+    });
+    it("orders bookings and cancels only the selected booking, reporting cancellation errors", async () => {
+        request.mockReset();
+        renderApp("/bookings/day", { modules: [bookingsModule] });
+        const late = { ...booking, id: 45, clientName: "Asha Rao", start: "11:00", end: "11:45" };
+        const early = { ...booking, id: 46, clientName: "Meera Iyer", start: "10:00" };
+        request.mockResolvedValueOnce([late, early]);
+        fireEvent.change(screen.getByLabelText("Day"), { target: { value: booking.date } });
+        fireEvent.click(screen.getByRole("button", { name: "Show day" }));
+        const earlyButton = await screen.findByRole("button", { name: "Cancel Meera Iyer 10:00" });
+        expect(screen.getByRole("button", { name: "Cancel Asha Rao 11:00" })).toBeInTheDocument();
+        const rows = screen.getAllByRole("row");
+        expect(rows[1]).toHaveTextContent("Meera Iyer");
+        expect(rows[2]).toHaveTextContent("Asha Rao");
+        request.mockRejectedValueOnce(new Error("Cancel failed"));
+        fireEvent.click(earlyButton);
+        expect(await screen.findByText("Cancel failed")).toBeInTheDocument();
+        request.mockResolvedValueOnce({});
+        fireEvent.click(earlyButton);
+        expect(await screen.findByText("Cancelled")).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Cancel Meera Iyer 10:00" })).not.toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Cancel Asha Rao 11:00" })).toBeInTheDocument();
+    });
     it("handles successful and rejected cancellation requests", async () => {
         setup();
         await screen.findByLabelText("Client");
