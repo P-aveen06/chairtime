@@ -38,7 +38,7 @@ export function routes(api, db) {
             throw notFound("Entry not found");
         }
         if (!ALLOWED_MOVES[current.status].includes(status)) {
-            throw conflict(`Status change not allowed: ${current.status} to ${status}`);
+            throw conflict("Status change not allowed");
         }
         db.prepare("UPDATE waiting_list SET status = ? WHERE id = ?").run(status, id);
         response.json(db.prepare("SELECT id, name, phone, wants, askedOn, status FROM waiting_list WHERE id = ?").get(id));

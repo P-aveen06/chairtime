@@ -55,7 +55,7 @@ test("waiting list rejects invalid and disallowed status changes and missing ent
     const create = async (name) => (await request("POST", "/api/waiting-list", entry(name, `555 ${name}`, "Trim", "2027-01-04"))).body;
     const waiting = await create("Ari");
     assert.deepEqual(await request("POST", `/api/waiting-list/${waiting.id}/status`, { status: "waiting" }), {
-        status: 409, body: { error: "Status change not allowed: waiting to waiting" },
+        status: 409, body: { error: "Status change not allowed" },
     });
     assert.deepEqual(await request("POST", `/api/waiting-list/${waiting.id}/status`, { status: "paused" }), {
         status: 400, body: { error: "status must be one of waiting, offered, booked" },
