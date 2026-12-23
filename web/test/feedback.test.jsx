@@ -62,10 +62,10 @@ const second = { id: 2, date: "2027-02-02", comment: "Second visit", score: 4 };
         expect(screen.getByRole("button", { name: "Save feedback" })).toBeInTheDocument();
     });
 
-    it("saves and reloads feedback in the shared table", async () => {
+    it("saves and reloads feedback and its summary in the shared table", async () => {
         setup();
         await screen.findByText("No feedback yet");
-        request.mockResolvedValueOnce(first).mockResolvedValueOnce([first]);
+        request.mockResolvedValueOnce(first).mockResolvedValueOnce([first]).mockResolvedValueOnce({ count: 1, average: 5, scores: [{ score: 5, count: 1 }, { score: 4, count: 0 }, { score: 3, count: 0 }, { score: 2, count: 0 }, { score: 1, count: 0 }] });
         fireEvent.change(screen.getByLabelText("Visit date"), { target: { value: first.date } });
         fireEvent.change(screen.getByLabelText("Comment"), { target: { value: first.comment } });
         fireEvent.click(screen.getByRole("button", { name: "Save feedback" }));
@@ -75,6 +75,8 @@ const second = { id: 2, date: "2027-02-02", comment: "Second visit", score: 4 };
         expect(request).toHaveBeenCalledWith("POST", "/feedback", { date: first.date, comment: first.comment, score: 5 });
         expect(request).toHaveBeenCalledWith("GET", "/feedback");
         expect(request).toHaveBeenCalledWith("GET", "/feedback/summary");
+        expect(await screen.findByText("1 answer")).toBeInTheDocument();
+        expect(screen.getByText("Average: 5 out of 5")).toBeInTheDocument();
     });
 
     it("accepts a 500-character comment and retains values on 501-character validation failure", async () => {
@@ -100,10 +102,11 @@ const second = { id: 2, date: "2027-02-02", comment: "Second visit", score: 4 };
         await screen.findByText(first.comment);
         expect(screen.getByRole("button", { name: "Delete feedback 1" })).toBeInTheDocument();
         expect(screen.getByRole("button", { name: "Delete feedback 2" })).toBeInTheDocument();
-        request.mockResolvedValueOnce(undefined).mockResolvedValueOnce([second]);
+        request.mockResolvedValueOnce(undefined).mockResolvedValueOnce([second]).mockResolvedValueOnce({ count: 1, average: 4, scores: [{ score: 5, count: 0 }, { score: 4, count: 1 }, { score: 3, count: 0 }, { score: 2, count: 0 }, { score: 1, count: 0 }] });
         fireEvent.click(screen.getByRole("button", { name: "Delete feedback 1" }));
         await waitFor(() => expect(screen.queryByText(first.comment)).not.toBeInTheDocument());
         expect(screen.getByText(second.comment)).toBeInTheDocument();
+        expect(await screen.findByText("Average: 4 out of 5")).toBeInTheDocument();
         expect(request).toHaveBeenCalledWith("DELETE", "/feedback/1");
         request.mockRejectedValueOnce(new Error("Delete failed"));
         fireEvent.click(screen.getByRole("button", { name: "Delete feedback 2" }));

@@ -53,7 +53,7 @@ function FeedbackPage() {
             {summaryError ? <p role="alert">{summaryError.message}</p> : null}
             {actionError ? <p role="alert">{actionError.message}</p> : null}
             {summary && summary.count > 0 ? <>
-                <p>Average: {Number(summary.average).toFixed(1)} out of 5</p>
+                <p>Average: {Number(summary.average)} out of 5</p>
                 <p>{summary.count} {summary.count === 1 ? "answer" : "answers"}</p>
                 <BarChart label="Feedback scores" items={[5, 4, 3, 2, 1].map((score) => ({ label: `${score} ${score === 1 ? "star" : "stars"}`, value: summary.scores.find((item) => item.score === score)?.count ?? 0 }))} />
             </> : null}
