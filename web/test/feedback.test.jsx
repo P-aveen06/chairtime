@@ -23,6 +23,16 @@ const second = { id: 2, date: "2027-02-02", comment: "Second visit", score: 4 };
         expect(feedbackModule.routes[0].element.type).toBeTruthy();
     });
 
+    it("opens Feedback from the home-page menu and shows the empty page", async () => {
+        request.mockReset().mockResolvedValue([]);
+        renderApp("/", { modules: [feedbackModule] });
+
+        fireEvent.click(screen.getByRole("link", { name: "Feedback" }));
+
+        expect(await screen.findByText("No feedback yet")).toBeInTheDocument();
+        expect(screen.getByRole("heading", { name: "Feedback" })).toBeInTheDocument();
+    });
+
     it("shows empty list, form controls, and supports selecting a rating", async () => {
         setup();
         expect(await screen.findByText("No feedback yet")).toBeInTheDocument();
