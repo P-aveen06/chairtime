@@ -29,6 +29,18 @@ describe("groupMenu", () => {
         ]);
     });
 
+    it("anchors groups at their first menu entry while preserving each group's menu order", () => {
+        const menu = [
+            "/bookings", "/services", "/open-slots", "/clients", "/waiting-list", "/staff",
+        ].map(entry);
+        const groups = groupMenu(menu);
+
+        expect(groups.map((group) => group.title)).toEqual(["Appointments", "Salon", "People"]);
+        expect(groups.flatMap((group) => group.entries.map((item) => item.to))).toEqual([
+            "/bookings", "/open-slots", "/waiting-list", "/services", "/staff", "/clients",
+        ]);
+    });
+
     it("returns no groups for an empty menu and omits absent mapped pages", () => {
         expect(groupMenu([])).toEqual([]);
         expect(groupMenu([entry("/waiting-list")]).flatMap((group) => group.entries.map((item) => item.to))).toEqual(["/waiting-list"]);
