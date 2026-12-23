@@ -27,12 +27,11 @@ describe("Waiting list module", () => {
     it("shows empty and populated states in longest-waiting-first order", async () => {
         setup();
         expect(await screen.findByText("Nobody is waiting")).toBeInTheDocument();
-        setup([{ ...dev, id: 2, name: "Taylor Newer", askedOn: "2027-01-04" }, { ...dev, id: 3, name: "Robin Longwait", askedOn: "2027-01-03" }]);
-        expect(await screen.findByText("Robin Longwait")).toBeInTheDocument();
-        const rows = screen.getAllByRole("row");
-        expect(rows[1]).toHaveTextContent("Robin Longwait");
-        expect(rows[1]).toHaveTextContent("2027-01-03");
-        expect(rows[2]).toHaveTextContent("Taylor Newer");
+        setup([{ id: 2, name: "Taylor Newer", phone: "555 0134", wants: "Color", askedOn: "2027-01-04" }, { id: 3, name: "Robin Longwait", phone: "555 0133", wants: "Trim", askedOn: "2027-01-03" }]);
+        const rows = await screen.findAllByRole("row");
+        expect(rows[1]).toHaveTextContent("Robin Longwait 555 0133 Trim 2027-01-03");
+        expect(rows[2]).toHaveTextContent("Taylor Newer 555 0134 Color 2027-01-04");
+        expect(document.querySelector("tbody")).toHaveTextContent("Robin Longwait 555 0133 Trim 2027-01-03 Taylor Newer 555 0134 Color 2027-01-04");
     });
     it("creates an entry and reloads", async () => {
         setup(); await screen.findByText("Nobody is waiting");
@@ -53,6 +52,8 @@ describe("Waiting list module", () => {
         expect(await screen.findByText("Already on the waiting list")).toBeInTheDocument();
         expect(screen.getByLabelText("Name")).toHaveValue("Morgan Second");
         expect(screen.getByLabelText("Phone")).toHaveValue("555 0441");
+        expect(screen.getByLabelText("Wants")).toHaveValue("Color");
+        expect(screen.getByLabelText("Asked on")).toHaveValue("2027-01-05");
         request.mockResolvedValueOnce(dev).mockResolvedValueOnce([dev]);
         fill("Dev Shah", "555 0144", "Haircut", "2027-01-04");
         fireEvent.click(screen.getByRole("button", { name: "Add to list" }));
@@ -67,5 +68,9 @@ describe("Waiting list module", () => {
         fill(dev.name, dev.phone, dev.wants, dev.askedOn);
         fireEvent.click(screen.getByRole("button", { name: "Add to list" }));
         expect(await screen.findByRole("alert")).toHaveTextContent("Reload failed");
+        expect(screen.getByLabelText("Name")).toHaveValue("");
+        request.mockRejectedValueOnce(new Error("Refresh failed"));
+        fireEvent.click(screen.getByRole("button", { name: "Refresh list" }));
+        expect(await screen.findByText("Refresh failed")).toBeInTheDocument();
     });
 });
