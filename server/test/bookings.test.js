@@ -49,6 +49,40 @@ test("validates end boundary, date and start", async (t) => {
     assert.equal((await request("POST", "/api/bookings", bodyFor({ client, staff, service }, { start: "09:00" }))).status, 201);
 });
 
+test("lists bookings by date and staff in start and staff-name order", async (t) => {
+    const { request, client, staff, service } = await setup(t);
+    const otherStaff = (await request("POST", "/api/staff", { name: "Abe North", title: "Stylist" })).body;
+    const makeBooking = (target, start) => request("POST", "/api/bookings", bodyFor({ client, staff: target, service }, { start }));
+    assert.deepEqual((await request("GET", "/api/bookings?date=2027-01-04")).body, []);
+    await makeBooking(staff, "11:00");
+    await makeBooking(staff, "09:15");
+    await makeBooking(otherStaff, "11:00");
+    const result = await request("GET", "/api/bookings?date=2027-01-04");
+    assert.deepEqual(result.body.map(({ start, staffName }) => ({ start, staffName })), [
+        { start: "09:15", staffName: "Luz North" },
+        { start: "11:00", staffName: "Abe North" },
+        { start: "11:00", staffName: "Luz North" },
+    ]);
+    assert.deepEqual(Object.keys(result.body[0]).sort(), ["id", "clientId", "staffId", "serviceId", "date", "start", "end", "status", "clientName", "staffName", "serviceName"].sort());
+    assert.equal((await request("GET", `/api/bookings?date=2027-01-04&staffId=${staff.id}`)).body.length, 2);
+    assert.equal((await request("GET", "/api/bookings?date=2027-01-05")).body.length, 0);
+});
+
+test("validates the date and supports retrieving and cancelling bookings", async (t) => {
+    const { request, client, staff, service } = await setup(t);
+    for (const path of ["/api/bookings", "/api/bookings?date=", "/api/bookings?date=2027-02-30"]) {
+        assert.equal((await request("GET", path)).status, 400);
+    }
+    assert.deepEqual(await request("GET", "/api/bookings/999999"), { status: 404, body: { error: "Booking not found" } });
+    assert.deepEqual(await request("POST", "/api/bookings/999999/cancel"), { status: 404, body: { error: "Booking not found" } });
+    const created = await request("POST", "/api/bookings", bodyFor({ client, staff, service }));
+    assert.deepEqual((await request("GET", `/api/bookings/${created.body.id}`)).body, created.body);
+    assert.equal((await request("POST", `/api/bookings/${created.body.id}/cancel`)).body.status, "cancelled");
+    assert.equal((await request("GET", "/api/bookings?date=2027-01-04")).body[0].status, "cancelled");
+    assert.deepEqual(await request("POST", `/api/bookings/${created.body.id}/cancel`), { status: 409, body: { error: "Booking is already cancelled" } });
+    assert.equal((await request("POST", "/api/bookings", bodyFor({ client, staff, service }))).status, 201);
+});
+
 test("missing related records return 404 without saving a booking", async (t) => {
     const { request, client, staff, service } = await setup(t);
     for (const [overrides, message] of [
