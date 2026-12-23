@@ -8,8 +8,8 @@ import { request } from "../src/api.js";
 
 afterEach(cleanup);
 
-function setup(list = []) {
-    request.mockReset().mockResolvedValue(list);
+function setup(list = [], summary = { count: list.length, average: list.length ? 5 : null, scores: [5, 4, 3, 2, 1].map((score) => ({ score, count: list.filter((item) => item.score === score).length })) }) {
+    request.mockReset().mockImplementation((_method, path) => Promise.resolve(path === "/feedback/summary" ? summary : list));
     renderApp("/feedback", { modules: [feedbackModule] });
 }
 
@@ -24,13 +24,30 @@ const second = { id: 2, date: "2027-02-02", comment: "Second visit", score: 4 };
     });
 
     it("opens Feedback from the home-page menu and shows the empty page", async () => {
-        request.mockReset().mockResolvedValue([]);
+        request.mockReset().mockImplementation((_method, path) => Promise.resolve(path === "/feedback/summary" ? { count: 0, average: null, scores: [] } : []));
         renderApp("/", { modules: [feedbackModule] });
 
         fireEvent.click(screen.getByRole("link", { name: "Feedback" }));
 
         expect(await screen.findByText("No feedback yet")).toBeInTheDocument();
         expect(screen.getByRole("heading", { name: "Feedback" })).toBeInTheDocument();
+    });
+
+    it("shows average, answer count, and descending score counts", async () => {
+        setup([first, second], { count: 3, average: 4.3, scores: [{ score: 5, count: 1 }, { score: 4, count: 2 }, { score: 3, count: 0 }, { score: 2, count: 0 }, { score: 1, count: 0 }] });
+        expect(await screen.findByText("Average: 4.3 out of 5")).toBeInTheDocument();
+        expect(screen.getByText("3 answers")).toBeInTheDocument();
+        const chart = screen.getByRole("list", { name: "Feedback scores" });
+        expect([...chart.querySelectorAll("li")].map((item) => item.textContent)).toEqual(["5 stars1", "4 stars2", "3 stars0", "2 stars0", "1 star0"]);
+    });
+
+    it("uses singular answer and omits the average for an empty summary", async () => {
+        setup([first], { count: 1, average: 5, scores: [{ score: 5, count: 1 }, { score: 4, count: 0 }, { score: 3, count: 0 }, { score: 2, count: 0 }, { score: 1, count: 0 }] });
+        expect(await screen.findByText("1 answer")).toBeInTheDocument();
+        cleanup();
+        setup([], { count: 0, average: null, scores: [] });
+        expect(await screen.findByText("No feedback yet")).toBeInTheDocument();
+        expect(screen.queryByText(/Average:/)).not.toBeInTheDocument();
     });
 
     it("shows empty list, form controls, and supports selecting a rating", async () => {
@@ -55,8 +72,9 @@ const second = { id: 2, date: "2027-02-02", comment: "Second visit", score: 4 };
         expect(await screen.findByText(first.comment)).toBeInTheDocument();
         expect(screen.getByText(first.date)).toBeInTheDocument();
         expect(screen.getByText("5 out of 5")).toBeInTheDocument();
-        expect(request).toHaveBeenNthCalledWith(2, "POST", "/feedback", { date: first.date, comment: first.comment, score: 5 });
-        expect(request).toHaveBeenNthCalledWith(3, "GET", "/feedback");
+        expect(request).toHaveBeenCalledWith("POST", "/feedback", { date: first.date, comment: first.comment, score: 5 });
+        expect(request).toHaveBeenCalledWith("GET", "/feedback");
+        expect(request).toHaveBeenCalledWith("GET", "/feedback/summary");
     });
 
     it("accepts a 500-character comment and retains values on 501-character validation failure", async () => {
@@ -67,7 +85,7 @@ const second = { id: 2, date: "2027-02-02", comment: "Second visit", score: 4 };
         fireEvent.change(screen.getByLabelText("Comment"), { target: { value: "a".repeat(500) } });
         fireEvent.click(screen.getByRole("button", { name: "Save feedback" }));
         await waitFor(() => expect(request).toHaveBeenCalledWith("POST", "/feedback", { date: first.date, comment: "a".repeat(500), score: 5 }));
-        await waitFor(() => expect(request).toHaveBeenCalledTimes(3));
+        await waitFor(() => expect(request).toHaveBeenCalledTimes(5));
         request.mockRejectedValueOnce(new Error("comment must be at most 500 characters"));
         const comment = "a".repeat(501);
         fireEvent.change(screen.getByLabelText("Comment"), { target: { value: comment } });
@@ -94,9 +112,10 @@ const second = { id: 2, date: "2027-02-02", comment: "Second visit", score: 4 };
     });
 
     it("shows rejected list and save errors while preserving entered values", async () => {
-        request.mockReset().mockRejectedValueOnce(new Error("List failed"));
+        request.mockReset().mockImplementation((_method, path) => Promise.reject(new Error(path === "/feedback" ? "List failed" : "Summary failed")));
         renderApp("/feedback", { modules: [feedbackModule] });
         expect(await screen.findByText("List failed")).toBeInTheDocument();
+        expect(await screen.findByText("Summary failed")).toBeInTheDocument();
         cleanup();
         setup();
         await screen.findByText("No feedback yet");
