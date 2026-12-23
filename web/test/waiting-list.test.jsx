@@ -52,6 +52,46 @@ describe("Waiting list module", () => {
         fireEvent.click(screen.getByRole("button", { name: "Refresh list" }));
         await waitFor(() => expect(request).toHaveBeenCalledTimes(7));
     });
+    it("offers a waiting person and refreshes both lists", async () => {
+        setup([dev]);
+        await screen.findByRole("button", { name: `Offer a place to ${dev.name}` });
+        request.mockResolvedValueOnce({ ...dev, status: "offered" }).mockResolvedValueOnce([]).mockResolvedValueOnce([{ ...dev, status: "offered" }]);
+        fireEvent.click(screen.getByRole("button", { name: `Offer a place to ${dev.name}` }));
+        expect(await screen.findByRole("button", { name: `${dev.name} said yes` })).toBeInTheDocument();
+        expect(request).toHaveBeenCalledWith("POST", `/waiting-list/${dev.id}/status`, { status: "offered" });
+        await waitFor(() => expect(request.mock.calls.filter(([method]) => method === "GET")).toHaveLength(4));
+        expect(screen.queryByRole("button", { name: `Offer a place to ${dev.name}` })).not.toBeInTheDocument();
+    });
+    it("responds yes and refreshes both lists", async () => {
+        request.mockReset().mockResolvedValueOnce([]).mockResolvedValueOnce([{ ...dev, status: "offered" }]);
+        renderApp("/waiting-list", { modules: [waitingListModule] });
+        await screen.findByRole("button", { name: `${dev.name} said yes` });
+        request.mockResolvedValueOnce({ ...dev, status: "booked" }).mockResolvedValueOnce([]).mockResolvedValueOnce([]);
+        fireEvent.click(screen.getByRole("button", { name: `${dev.name} said yes` }));
+        expect(request).toHaveBeenCalledWith("POST", `/waiting-list/${dev.id}/status`, { status: "booked" });
+        await waitFor(() => expect(request.mock.calls.filter(([method]) => method === "GET")).toHaveLength(4));
+        expect(screen.queryByText(dev.name)).not.toBeInTheDocument();
+        expect(screen.getByText("No open offers")).toBeInTheDocument();
+    });
+    it("responds no and returns the person to the waiting list", async () => {
+        request.mockReset().mockResolvedValueOnce([]).mockResolvedValueOnce([{ ...dev, status: "offered" }]);
+        renderApp("/waiting-list", { modules: [waitingListModule] });
+        await screen.findByRole("button", { name: `${dev.name} said no` });
+        request.mockResolvedValueOnce({ ...dev, status: "waiting" }).mockResolvedValueOnce([{ ...dev, status: "waiting" }]).mockResolvedValueOnce([]);
+        fireEvent.click(screen.getByRole("button", { name: `${dev.name} said no` }));
+        expect(request).toHaveBeenCalledWith("POST", `/waiting-list/${dev.id}/status`, { status: "waiting" });
+        await waitFor(() => expect(request.mock.calls.filter(([method]) => method === "GET")).toHaveLength(4));
+        expect(screen.getByRole("button", { name: `Offer a place to ${dev.name}` })).toBeInTheDocument();
+        expect(screen.getByText("No open offers")).toBeInTheDocument();
+    });
+    it("shows a rejected status error and keeps the person offered", async () => {
+        request.mockReset().mockResolvedValueOnce([]).mockResolvedValueOnce([{ ...dev, status: "offered" }]);
+        renderApp("/waiting-list", { modules: [waitingListModule] });
+        request.mockRejectedValueOnce(new Error("Status failed"));
+        fireEvent.click(await screen.findByRole("button", { name: `${dev.name} said yes` }));
+        expect(await screen.findByRole("alert")).toHaveTextContent("Status failed");
+        expect(screen.getByRole("button", { name: `${dev.name} said yes` })).toBeInTheDocument();
+    });
     it("shows duplicate errors and retains entered values while allowing a distinct entry", async () => {
         setup(); await screen.findByText("Nobody is waiting");
         request.mockRejectedValueOnce(new Error("Already on the waiting list"));
