@@ -35,7 +35,7 @@ test("service income includes range endpoints, excludes outside dates and tips, 
     assert.equal(last.serviceId, trim.id);
 });
 
-test("orders by total price descending and then name", async (t) => {
+test("orders by service price descending and then name", async (t) => {
     const { request, service, paid } = await setup(t);
     const top = await service("Top Style", 7500);
     const aster = await service("Aster Haircut", 3000);
@@ -47,8 +47,8 @@ test("orders by total price descending and then name", async (t) => {
     const report = await request("GET", "/api/reports/services?from=2027-01-01&to=2027-01-31");
     assert.deepEqual(report.body, [
         { serviceId: top.id, name: "Top Style", count: 1, priceCents: 7500 },
-        { serviceId: zinnia.id, name: "Zinnia Haircut", count: 2, priceCents: 6000 },
         { serviceId: aster.id, name: "Aster Haircut", count: 1, priceCents: 3000 },
+        { serviceId: zinnia.id, name: "Zinnia Haircut", count: 2, priceCents: 6000 },
     ]);
 });
 

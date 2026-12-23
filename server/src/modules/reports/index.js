@@ -15,7 +15,7 @@ export function routes(api, db) {
             JOIN services s ON s.id = b.serviceId
             WHERE b.date >= ? AND b.date <= ?
             GROUP BY s.id, s.name
-            ORDER BY priceCents DESC, s.name
+            ORDER BY s.priceCents DESC, s.name
         `).all(from, to);
         response.json(rows.map((row) => ({ ...row })));
     });
