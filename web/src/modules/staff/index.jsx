@@ -1,5 +1,7 @@
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
+import { Link, useParams } from "react-router";
 import { request } from "../../api.js";
+import ActionButton from "../../components/ActionButton.jsx";
 import DataTable from "../../components/DataTable.jsx";
 import Field from "../../components/Field.jsx";
 import Form from "../../components/Form.jsx";
@@ -16,7 +18,7 @@ function StaffPage() {
     }
 
     const columns = [
-        { header: "Staff name", render: (member) => member.name },
+        { header: "Staff name", render: (member) => <Link to={`/staff/${member.id}`}>{member.name}</Link> },
         { header: "Job title", render: (member) => member.title },
     ];
 
@@ -33,7 +35,51 @@ function StaffPage() {
     );
 }
 
+function StaffDetailPage() {
+    const { id } = useParams();
+    const loadStaffMember = useCallback(() => request("GET", `/staff/${id}`), [id]);
+    const { data: member, error: loadError, reload } = useLoad(loadStaffMember, [id]);
+    const [actionError, setActionError] = useState(null);
+    const [saved, setSaved] = useState(false);
+
+    async function save(values) {
+        setSaved(false);
+        const updated = await request("PATCH", `/staff/${id}`, { name: values.name, title: values.title });
+        setSaved(true);
+        reload();
+        return updated;
+    }
+
+    async function setActive(active) {
+        setActionError(null);
+        await request("PATCH", `/staff/${id}`, { active });
+        reload();
+    }
+
+    if (loadError) return <p role="alert">{loadError.message}</p>;
+    if (!member) return <p>Loading staff member…</p>;
+
+    return (
+        <section>
+            <h1>{member.name}</h1>
+            {member.active ? null : <p>No longer works here</p>}
+            <Form key={member.id} initialValues={{ name: member.name, title: member.title }} submitLabel="Save changes" onSubmit={save}>
+                <Field label="Staff name" name="name" required />
+                <Field label="Job title" name="title" required />
+            </Form>
+            {saved ? <p>Saved</p> : null}
+            {actionError ? <p role="alert">{actionError.message}</p> : null}
+            <ActionButton variant={member.active ? "danger" : "primary"} onClick={() => setActive(!member.active)} onError={setActionError}>
+                {member.active ? "Mark as inactive" : "Mark as active"}
+            </ActionButton>
+        </section>
+    );
+}
+
 export default {
     menu: { label: "Staff", to: "/staff", order: 20 },
-    routes: [{ path: "/staff", element: <StaffPage /> }],
+    routes: [
+        { path: "/staff", element: <StaffPage /> },
+        { path: "/staff/:id", element: <StaffDetailPage /> },
+    ],
 };
