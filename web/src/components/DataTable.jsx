@@ -3,6 +3,7 @@ export default function DataTable({ columns, rows, emptyText }) {
         return <p className="empty">{emptyText}</p>;
     }
     return (
+        <>
         <div className="table-wrap">
             <table>
                 <thead>
@@ -25,5 +26,7 @@ export default function DataTable({ columns, rows, emptyText }) {
                 </tbody>
             </table>
         </div>
+        {rows.length >= 2 && <p className="table-count">{rows.length} in this list</p>}
+        </>
     );
 }
