@@ -47,6 +47,56 @@ test("working hours validate weekday bounds, whole numbers, and time format", as
     })).status, 200);
 });
 
+test("days off are validated, listed in date order, and can be deleted", async (t) => {
+    const request = await startApp(t);
+    const staffId = await createStaff(request);
+    const path = `/api/staff/${staffId}/days-off`;
+    assert.deepEqual((await request("GET", path)).body, []);
+    assert.deepEqual(await request("POST", path, { date: "2027-02-30" }), {
+        status: 400, body: { error: "date must be a real date like 2027-01-31" },
+    });
+    assert.deepEqual(await request("POST", "/api/staff/999999/days-off", { date: "2027-01-04" }), {
+        status: 404, body: { error: "Staff member not found" },
+    });
+    const later = await request("POST", path, { date: "2027-01-11" });
+    const earlier = await request("POST", path, { date: "2027-01-04" });
+    assert.equal(later.status, 201);
+    assert.equal(typeof later.body.id, "number");
+    assert.deepEqual(earlier.body, { id: earlier.body.id, date: "2027-01-04" });
+    assert.deepEqual(await request("POST", path, { date: "2027-01-04" }), {
+        status: 409, body: { error: "Already a day off" },
+    });
+    assert.deepEqual((await request("GET", path)).body.map(({ date }) => date), ["2027-01-04", "2027-01-11"]);
+    assert.equal((await request("DELETE", `${path}/${earlier.body.id}`)).status, 204);
+    assert.deepEqual(await request("DELETE", `${path}/${earlier.body.id}`), {
+        status: 404, body: { error: "Day off not found" },
+    });
+});
+
+test("working-day lookup reflects weekday hours and day offs", async (t) => {
+    const request = await startApp(t);
+    const staffId = await createStaff(request);
+    const lookup = `/api/staff/${staffId}/working-day?date=`;
+    assert.deepEqual(await request("GET", `${lookup}2027-02-30`), {
+        status: 400, body: { error: "date must be a real date like 2027-01-31" },
+    });
+    assert.deepEqual(await request("GET", "/api/staff/999999/working-day?date=2027-01-04"), {
+        status: 404, body: { error: "Staff member not found" },
+    });
+    assert.deepEqual((await request("GET", `${lookup}2027-01-04`)).body,
+        { date: "2027-01-04", working: false, start: null, end: null });
+    await request("PUT", `/api/staff/${staffId}/hours`, { hours: normalHours });
+    assert.deepEqual((await request("GET", `${lookup}2027-01-04`)).body,
+        { date: "2027-01-04", working: true, start: "09:00", end: "17:00" });
+    assert.deepEqual((await request("GET", `${lookup}2027-01-05`)).body,
+        { date: "2027-01-05", working: false, start: null, end: null });
+    const dayOff = await request("POST", `/api/staff/${staffId}/days-off`, { date: "2027-01-04" });
+    assert.deepEqual((await request("GET", `${lookup}2027-01-04`)).body,
+        { date: "2027-01-04", working: false, start: null, end: null });
+    await request("DELETE", `/api/staff/${staffId}/days-off/${dayOff.body.id}`);
+    assert.equal((await request("GET", `${lookup}2027-01-04`)).body.working, true);
+});
+
 test("working hours reject duplicate weekdays and non-increasing time ranges atomically", async (t) => {
     const request = await startApp(t);
     const staffId = await createStaff(request);
