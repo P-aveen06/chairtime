@@ -8,9 +8,18 @@ import { useLoad } from "../../hooks/use-load.js";
 
 function WaitingListPage() {
     const loadEntries = useCallback(() => request("GET", "/waiting-list"), []);
+    const loadOffered = useCallback(() => request("GET", "/waiting-list?status=offered"), []);
     const { data: entries = [], error, reload } = useLoad(loadEntries, []);
+    const { data: offered = [], error: offeredError, reload: reloadOffered } = useLoad(loadOffered, []);
     const [refreshError, setRefreshError] = useState(null);
     const orderedEntries = [...entries].sort((left, right) => left.askedOn.localeCompare(right.askedOn) || left.id - right.id);
+    const orderedOffered = [...offered].sort((left, right) => left.askedOn.localeCompare(right.askedOn) || left.id - right.id);
+    const refreshLists = () => { reload(); reloadOffered(); };
+
+    async function changeStatus(entry, status) {
+        await request("POST", `/waiting-list/${entry.id}/status`, { status });
+        refreshLists();
+    }
 
     async function addEntry(values) {
         await request("POST", "/waiting-list", {
@@ -19,7 +28,7 @@ function WaitingListPage() {
             wants: values.wants,
             askedOn: values.askedOn,
         });
-        await reload();
+        refreshLists();
     }
 
     const columns = [
@@ -27,6 +36,11 @@ function WaitingListPage() {
         { header: "Phone", render: (entry) => <>{entry.phone}<span> </span></> },
         { header: "Wants", render: (entry) => <>{entry.wants}<span> </span></> },
         { header: "Asked on", render: (entry) => <>{entry.askedOn}<span> </span></> },
+        { header: "Action", render: (entry) => <ActionButton onClick={() => changeStatus(entry, "offered")} onError={setRefreshError}>Offer a place to {entry.name}</ActionButton> },
+    ];
+    const offeredColumns = [
+        ...columns.slice(0, 4),
+        { header: "Response", render: (entry) => <><ActionButton onClick={() => changeStatus(entry, "booked")} onError={setRefreshError}>{entry.name} said yes</ActionButton><span> </span><ActionButton onClick={() => changeStatus(entry, "waiting")} onError={setRefreshError}>{entry.name} said no</ActionButton></> },
     ];
 
     return (
@@ -40,8 +54,11 @@ function WaitingListPage() {
             </Form>
             {error ? <p role="alert">{error.message}</p> : null}
             {refreshError ? <p role="alert">{refreshError.message}</p> : null}
-            <ActionButton onClick={reload} onError={setRefreshError}>Refresh list</ActionButton>
+            {offeredError ? <p role="alert">{offeredError.message}</p> : null}
+            <ActionButton onClick={refreshLists} onError={setRefreshError}>Refresh list</ActionButton>
             <DataTable columns={columns} rows={orderedEntries} emptyText="Nobody is waiting" />
+            <h2>Offered</h2>
+            <DataTable columns={offeredColumns} rows={orderedOffered} emptyText="No open offers" />
         </section>
     );
 }

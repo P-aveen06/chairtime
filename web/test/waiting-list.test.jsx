@@ -39,18 +39,18 @@ describe("Waiting list module", () => {
         const rows = await screen.findAllByRole("row");
         expect(rows[1]).toHaveTextContent("Robin Longwait 555 0133 Trim 2027-01-03");
         expect(rows[2]).toHaveTextContent("Taylor Newer 555 0134 Color 2027-01-04");
-        expect(document.querySelector("tbody")).toHaveTextContent("Robin Longwait 555 0133 Trim 2027-01-03 Taylor Newer 555 0134 Color 2027-01-04");
+        expect(document.querySelector("tbody")).toHaveTextContent("Robin Longwait 555 0133 Trim 2027-01-03 Offer a place to Robin LongwaitTaylor Newer 555 0134 Color 2027-01-04 Offer a place to Taylor Newer");
     });
     it("creates an entry and reloads", async () => {
         setup(); await screen.findByText("Nobody is waiting");
-        request.mockResolvedValueOnce(dev).mockResolvedValueOnce([dev]);
+        request.mockResolvedValueOnce(dev).mockResolvedValueOnce([dev]).mockResolvedValueOnce([]);
         fill(dev.name, dev.phone, dev.wants, dev.askedOn);
         fireEvent.click(screen.getByRole("button", { name: "Add to list" }));
         expect(await screen.findByText(dev.name)).toBeInTheDocument();
-        expect(request).toHaveBeenNthCalledWith(2, "POST", "/waiting-list", { name: dev.name, phone: dev.phone, wants: dev.wants, askedOn: dev.askedOn });
-        expect(request).toHaveBeenNthCalledWith(3, "GET", "/waiting-list");
+        expect(request).toHaveBeenCalledWith("POST", "/waiting-list", { name: dev.name, phone: dev.phone, wants: dev.wants, askedOn: dev.askedOn });
+        await waitFor(() => expect(request.mock.calls.filter(([method]) => method === "GET")).toHaveLength(4));
         fireEvent.click(screen.getByRole("button", { name: "Refresh list" }));
-        await waitFor(() => expect(request).toHaveBeenCalledTimes(4));
+        await waitFor(() => expect(request).toHaveBeenCalledTimes(7));
     });
     it("shows duplicate errors and retains entered values while allowing a distinct entry", async () => {
         setup(); await screen.findByText("Nobody is waiting");
@@ -62,17 +62,17 @@ describe("Waiting list module", () => {
         expect(screen.getByLabelText("Phone")).toHaveValue("555 0441");
         expect(screen.getByLabelText("Wants")).toHaveValue("Color");
         expect(screen.getByLabelText("Asked on")).toHaveValue("2027-01-05");
-        request.mockResolvedValueOnce(dev).mockResolvedValueOnce([dev]);
+        request.mockResolvedValueOnce(dev).mockResolvedValueOnce([dev]).mockResolvedValueOnce([]);
         fill("Dev Shah", "555 0144", "Haircut", "2027-01-04");
         fireEvent.click(screen.getByRole("button", { name: "Add to list" }));
         expect(await screen.findByText("Dev Shah")).toBeInTheDocument();
     });
     it("shows rejected initial loads and post-create reloads", async () => {
-        request.mockReset().mockRejectedValueOnce(new Error("List failed"));
+        request.mockReset().mockRejectedValueOnce(new Error("List failed")).mockResolvedValue([]);
         renderApp("/waiting-list", { modules: [waitingListModule] });
         expect(await screen.findByRole("alert")).toHaveTextContent("List failed");
         cleanup(); setup(); await screen.findByText("Nobody is waiting");
-        request.mockResolvedValueOnce(dev).mockRejectedValueOnce(new Error("Reload failed"));
+        request.mockResolvedValueOnce(dev).mockRejectedValueOnce(new Error("Reload failed")).mockResolvedValue([]);
         fill(dev.name, dev.phone, dev.wants, dev.askedOn);
         fireEvent.click(screen.getByRole("button", { name: "Add to list" }));
         expect(await screen.findByRole("alert")).toHaveTextContent("Reload failed");
