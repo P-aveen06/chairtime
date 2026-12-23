@@ -93,11 +93,13 @@ describe("Waiting list module", () => {
         expect(screen.getByRole("button", { name: `${dev.name} said yes` })).toBeInTheDocument();
     });
     it("shows duplicate errors and retains entered values", async () => {
-        request.mockReset().mockResolvedValueOnce([]).mockResolvedValueOnce([]);
+        request.mockReset().mockImplementation((method, path) => {
+            if (method === "POST" && path === "/waiting-list") return Promise.reject(new Error("Already on the waiting list"));
+            return Promise.resolve([]);
+        });
         renderApp("/waiting-list", { modules: [waitingListModule] });
         expect(await screen.findByText("Nobody is waiting")).toBeInTheDocument();
         await waitFor(() => expect(request.mock.calls.filter(([method]) => method === "GET")).toHaveLength(2));
-        request.mockRejectedValueOnce(new Error("Already on the waiting list"));
         fill("Morgan Second", "555 0441", "Color", "2027-01-05");
         fireEvent.click(screen.getByRole("button", { name: "Add to list" }));
         expect(await screen.findByRole("alert")).toHaveTextContent("Already on the waiting list");
