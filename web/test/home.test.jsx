@@ -19,6 +19,17 @@ describe("home page", () => {
         ]);
     });
 
+    it("renders the complete step copy with visible separators", () => {
+        renderApp("/");
+
+        expect(screen.getByRole("heading", { level: 2, name: "Open your salon in three steps" })).toBeInTheDocument();
+        expect(document.querySelector(".steps").textContent.replace(/\\s+/g, " ").trim()).toBe(
+            "1 Write down what you offer Each service has a price and a length in minutes. " +
+            "2 Add the people who work here Say when each of them starts and stops. " +
+            "3 Take the first appointment Pick a client, a person and a free time.",
+        );
+    });
+
     it("uses the specified salon theme and page frame declarations", async () => {
         const theme = readFileSync("src/theme.css", "utf8");
         const styles = readFileSync("src/styles.css", "utf8");
