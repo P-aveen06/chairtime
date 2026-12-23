@@ -13,6 +13,44 @@ async function setup(t) {
     return { request, createBooking };
 }
 
+test("reports daily payment totals and ordered booking details", async (t) => {
+    const { request, createBooking } = await setup(t);
+    const lateBooking = (await createBooking("11:00")).body;
+    await request("POST", `/api/bookings/${lateBooking.id}/payment`, { method: "cash" });
+    const earlyBooking = (await createBooking("09:00")).body;
+    await request("POST", `/api/bookings/${earlyBooking.id}/payment`, { method: "card", tipCents: 500 });
+    const otherBooking = (await request("POST", "/api/bookings", {
+        clientId: 1, staffId: 1, serviceId: 1, date: "2027-04-13", start: "09:00",
+    })).body;
+    await request("POST", `/api/bookings/${otherBooking.id}/payment`, { method: "card" });
+
+    const report = await request("GET", "/api/payments?date=2027-04-12");
+    assert.equal(report.status, 200);
+    assert.deepEqual(report.body, {
+        date: "2027-04-12", count: 2, cashCents: 3000, cardCents: 3500,
+        tipCents: 500, totalCents: 6500,
+        payments: [
+            { bookingId: earlyBooking.id, clientName: "Mina Client", serviceName: "Payment Sample", start: "09:00", method: "card", totalCents: 3500 },
+            { bookingId: lateBooking.id, clientName: "Mina Client", serviceName: "Payment Sample", start: "11:00", method: "cash", totalCents: 3000 },
+        ],
+    });
+});
+
+test("reports zero totals on an empty date and rejects missing or invalid dates", async (t) => {
+    const { request } = await setup(t);
+    assert.deepEqual(await request("GET", "/api/payments?date=2027-04-12"), {
+        status: 200, body: {
+            date: "2027-04-12", count: 0, cashCents: 0, cardCents: 0,
+            tipCents: 0, totalCents: 0, payments: [],
+        },
+    });
+    for (const path of ["/api/payments", "/api/payments?date=2027-02-30", "/api/payments?date=bad"]) {
+        const result = await request("GET", path);
+        assert.equal(result.status, 400);
+        assert.ok(result.body.error);
+    }
+});
+
 test("creates cash and card payments with a price snapshot and numeric IDs", async (t) => {
     const { request, createBooking } = await setup(t);
     const booking = (await createBooking()).body;

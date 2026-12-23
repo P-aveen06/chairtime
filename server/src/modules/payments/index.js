@@ -1,5 +1,5 @@
 import { conflict, notFound } from "../../shared/errors.js";
-import { readChoice, readId, readWholeNumber } from "../../shared/validation.js";
+import { readChoice, readDate, readId, readWholeNumber } from "../../shared/validation.js";
 
 export const tables = `
     CREATE TABLE IF NOT EXISTS payments (
@@ -13,6 +13,33 @@ export const tables = `
 `;
 
 export function routes(api, db) {
+    api.get("/payments", (request, response) => {
+        const date = readDate(request.query, "date");
+        const payments = db.prepare(`
+            SELECT p.bookingId, c.name AS clientName, s.name AS serviceName,
+                   b.start AS start, p.method, p.totalCents
+            FROM payments p
+            JOIN bookings b ON b.id = p.bookingId
+            JOIN clients c ON c.id = b.clientId
+            JOIN services s ON s.id = b.serviceId
+            WHERE b.date = ?
+            ORDER BY b.start, b.id
+        `).all(date).map((payment) => ({ ...payment }));
+        const cashCents = payments.filter((payment) => payment.method === "cash")
+            .reduce((total, payment) => total + payment.totalCents, 0);
+        const cardCents = payments.filter((payment) => payment.method === "card")
+            .reduce((total, payment) => total + payment.totalCents, 0);
+        const tipCents = db.prepare(`
+            SELECT COALESCE(SUM(p.tipCents), 0) AS total
+            FROM payments p JOIN bookings b ON b.id = p.bookingId
+            WHERE b.date = ?
+        `).get(date).total;
+        response.json({
+            date, count: payments.length, cashCents, cardCents, tipCents,
+            totalCents: cashCents + cardCents, payments,
+        });
+    });
+
     api.post("/bookings/:id/payment", (request, response) => {
         const bookingId = readId(request.params, "id");
         const method = readChoice(request.body, "method", ["cash", "card"]);
