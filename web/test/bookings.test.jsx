@@ -165,6 +165,14 @@ describe("Bookings module", () => {
         renderApp("/bookings/99", { modules: [bookingsModule] });
         expect(await screen.findByRole("alert")).toHaveTextContent("Booking not found");
     });
+    it("loads the current paid booking after payment and renders its status badge", async () => {
+    	request.mockReset().mockResolvedValueOnce({ ...booking, clientPhone: client.phone, priceCents: 1500, paid: true });
+    	renderApp("/bookings/44", { modules: [bookingsModule] });
+    	expect(await screen.findByText("15.00, paid")).toBeInTheDocument();
+    	expect(request).toHaveBeenCalledWith("GET", "/bookings/44");
+    	expect(screen.queryByRole("link", { name: "Take the payment" })).not.toBeInTheDocument();
+    	expect(screen.getByText("Booked")).toHaveAttribute("data-status", "booked");
+    });
     it("handles successful and rejected cancellation requests", async () => {
         setup();
         await screen.findByLabelText("Client");
