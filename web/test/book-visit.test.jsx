@@ -70,6 +70,13 @@ describe("Book visit", () => {
         expect(window.location.search).toContain("service=4");
         expect(window.location.search).toContain("staff=8");
     });
+    it("loads clients alongside services and staff", async () => {
+        setup();
+        await screen.findByRole("heading", { name: "What will it be?" });
+        expect(request).toHaveBeenCalledWith("GET", "/services");
+        expect(request).toHaveBeenCalledWith("GET", "/staff");
+        expect(request).toHaveBeenCalledWith("GET", "/clients");
+    });
     it("shows and searches clients for a completed time choice", async () => {
         const clients = [{ id: 1, name: "Ari Lane", phone: "555-0101" }, { id: 2, name: "Mina Vale", phone: "555-0202" }];
         setup("/book?service=4&staff=8&date=2027-01-04&start=10%3A00", [service], [person], [], clients);
@@ -84,6 +91,15 @@ describe("Book visit", () => {
         expect(screen.getByRole("link", { name: /Mina Vale/ })).toBeInTheDocument();
         fireEvent.change(screen.getByLabelText("Find a client"), { target: { value: "nope" } });
         expect(screen.getByText("Nobody found. Add a new client below.")).toBeInTheDocument();
+    });
+    it("selects a client into Your visit and leaves Check incomplete", async () => {
+        const clients = [{ id: 1, name: "Ari Lane", phone: "555-0101" }];
+        setup("/book?service=4&staff=8&date=2027-01-04&start=10%3A00", [service], [person], [], clients);
+        fireEvent.click(await screen.findByRole("link", { name: /Ari Lane/ }));
+        expect(await screen.findByText("555-0101")).toBeInTheDocument();
+        expect(screen.getByRole("complementary")).toHaveTextContent("Ari Lane");
+        expect(screen.getByRole("complementary")).toHaveTextContent("555-0101");
+        expect(await screen.findByText((_, element) => element.tagName === "P" && element.textContent === "Choose the rest on the Bookings page.")).toBeInTheDocument();
     });
     it("limits matching clients to eight and supports adding and choosing", async () => {
         const clients = Array.from({ length: 11 }, (_, index) => ({ id: index + 1, name: `Client ${index + 1}`, phone: `555-${index}` }));
