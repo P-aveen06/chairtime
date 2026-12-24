@@ -5,17 +5,19 @@ import DataTable from "../../components/DataTable.jsx";
 import { centsToText } from "../../format.js";
 import { useLoad } from "../../hooks/use-load.js";
 import ChooseCards from "./ChooseCards.jsx";
+import ChooseTime from "./ChooseTime.jsx";
+import { addMinutes, formatDay } from "../../dates.js";
 import { readChosen, visitAddress } from "./visit-address.js";
 
 const steps = ["Service", "Person", "Time", "Client"];
 const staffColumns = [{ header: "Staff", render: (item) => item.name }];
 
-function BookingSteps({ openIndex, stepLink }) {
+function BookingSteps({ openIndex, stepLink, timeDone }) {
     return <ol className="book-steps">{steps.map((name, index) => {
-        const done = index < openIndex;
+        const done = index < openIndex || (index === 2 && timeDone);
         const label = <><span aria-hidden="true">{index + 1}</span>{name}</>;
         return <li key={name} data-done={String(done)} aria-current={index === openIndex ? "step" : undefined}>
-            {done ? <Link to={stepLink(index)}>{label}</Link> : label}
+            {done ? <Link aria-label={`${index + 1}${name}`} to={stepLink(index)}>{label}</Link> : label}
         </li>;
     })}</ol>;
 }
@@ -31,6 +33,10 @@ function StepContent({ openIndex, serviceError, staffError, services, staff, cho
         <h2>With whom?</h2>
         {staffError ? <p role="alert">{staffError.message}</p> : null}
         {staffEmpty ?? <ChooseCards items={staff} to={(item) => visitAddress(choices, { staff: String(item.id), date: "", start: "", client: "" })} renderDetails={(item) => <span>{item.title}</span>} />}
+    </>;
+    if (openIndex === 2) return <>
+        <ChooseTime choices={choices} />
+        {!choices.date ? <p>Choose the rest on the <Link to="/bookings">Bookings page</Link>.</p> : null}
     </>;
     return <p>Choose the rest on the <Link to="/bookings">Bookings page</Link>.</p>;
 }
@@ -48,10 +54,11 @@ function BookingPage() {
     let openIndex = 0;
     if (service) openIndex = 1;
     if (service && person) openIndex = 2;
+    if (service && person && chosen.date && chosen.start) openIndex = 3;
 
     function stepLink(index) {
         const retained = {};
-        for (const name of ["service", "staff", "date", "start", "client"].slice(0, index)) retained[name] = choices[name];
+        for (const name of ["service", "staff", "date", "start", "client"].slice(0, index === 2 ? 3 : index)) retained[name] = choices[name];
         return visitAddress({}, retained);
     }
 
@@ -59,7 +66,7 @@ function BookingPage() {
     return (
         <section>
             <h1>Book a visit</h1>
-            <BookingSteps openIndex={openIndex} stepLink={stepLink} />
+            <BookingSteps openIndex={openIndex} stepLink={stepLink} timeDone={Boolean(chosen.date && chosen.start)} />
             <div className="with-side">
                 <div className="card">
                     <StepContent openIndex={openIndex} serviceError={serviceError} staffError={staffError} services={services} staff={staff} choices={choices} staffEmpty={staffEmpty} />
@@ -69,6 +76,7 @@ function BookingPage() {
                     {!service ? <p>Nothing chosen yet</p> : <>
                         <p><strong>{service.name}</strong>20 min</p>
                         {person ? <p><strong>{person.name}</strong>{person.title}</p> : null}
+                        {chosen.date && chosen.start ? <p><strong>{formatDay(chosen.date)}</strong>{chosen.start} to {addMinutes(chosen.start, service.minutes)}</p> : null}
                         <p className="visit-total"><span>Total</span><strong>{centsToText(service.priceCents)}</strong></p>
                     </>}
                 </aside>
