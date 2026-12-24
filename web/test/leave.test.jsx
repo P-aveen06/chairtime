@@ -54,14 +54,18 @@ describe("Leave module", () => {
     it("shows duplicate and rejected create errors while retaining form values", async () => {
         setup();
         await screen.findByText("No leave requests yet");
-        request.mockRejectedValueOnce(new Error("Already asked for these days"));
+        request.mockResolvedValueOnce(entry).mockResolvedValueOnce([entry]).mockRejectedValueOnce(new Error("Already asked for these days"));
         fillForm();
+        fireEvent.click(screen.getByRole("button", { name: "Ask for leave" }));
+        await screen.findByText(entry.person);
         fireEvent.click(screen.getByRole("button", { name: "Ask for leave" }));
         expect(await screen.findByText("Already asked for these days")).toBeInTheDocument();
         expect(screen.getByLabelText("Person")).toHaveValue(entry.person);
         expect(screen.getByLabelText("First day")).toHaveValue(entry.firstDay);
         expect(screen.getByLabelText("Last day")).toHaveValue(entry.lastDay);
         expect(screen.getByLabelText("Reason")).toHaveValue(entry.reason);
+        expect(request).toHaveBeenCalledWith("POST", "/leave", { person: entry.person, firstDay: entry.firstDay, lastDay: entry.lastDay, reason: entry.reason });
+        expect(request).toHaveBeenCalledTimes(4);
     });
 
     it("shows a rejected initial load without an unhandled rejection", async () => {

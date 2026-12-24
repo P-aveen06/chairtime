@@ -48,7 +48,7 @@ function LeavePage() {
 
     return <section>
         <h1>Leave</h1>
-        <Form initialValues={{ person: "", firstDay: "", lastDay: "", reason: "" }} submitLabel="Ask for leave" onSubmit={askForLeave}>
+        <Form initialValues={{ person: "", firstDay: "", lastDay: "", reason: "" }} submitLabel="Ask for leave" onSubmit={askForLeave} resetOnSuccess={false}>
             <Field label="Person" name="person" required />
             <Field label="First day" name="firstDay" type="date" required />
             <Field label="Last day" name="lastDay" type="date" required />
