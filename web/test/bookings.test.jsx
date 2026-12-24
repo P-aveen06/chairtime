@@ -131,6 +131,62 @@ describe("Bookings module", () => {
         expect(screen.queryByRole("button", { name: "Cancel Meera Iyer 10:00" })).not.toBeInTheDocument();
         expect(screen.getByRole("button", { name: "Cancel Asha Rao 11:00" })).toBeInTheDocument();
     });
+    it("renders unpaid and paid appointment details and payment navigation", async () => {
+        request.mockReset().mockResolvedValueOnce({ ...booking, clientPhone: client.phone, priceCents: 1500, paid: false });
+        const unpaidPage = renderApp("/bookings/44", { modules: [bookingsModule] });
+        expect(await screen.findByRole("heading", { name: client.name })).toBeInTheDocument();
+        const lead = screen.getByText("Contour Test with Talia Test").closest("p");
+        expect(lead).toHaveClass("lead");
+        expect(screen.getByText("Booked")).toHaveClass("badge");
+        const facts = screen.getByText("Day").closest("dl");
+        expect(facts).toHaveClass("facts", "card");
+        expect(facts.querySelectorAll("div")).toHaveLength(4);
+        for (const fact of facts.querySelectorAll("div")) {
+            expect(fact.querySelector("dt")).toBeInTheDocument();
+            expect(fact.querySelector("dd")).toBeInTheDocument();
+        }
+        expect(screen.getByText("Monday 4 January")).toBeInTheDocument();
+        expect(screen.getByText("10:00 to 10:45")).toBeInTheDocument();
+        expect(screen.getByText(client.phone)).toBeInTheDocument();
+        expect(screen.getByText("15.00, not paid yet")).toBeInTheDocument();
+        const linkRow = screen.getByRole("link", { name: "Open client" }).closest("p");
+        expect(linkRow).toHaveClass("link-row");
+        expect(screen.getByRole("link", { name: "Open client" })).toHaveAttribute("href", "/clients/11");
+        expect(screen.getByRole("link", { name: "Take the payment" })).toHaveAttribute("href", "/payments");
+        expect(screen.getByRole("link", { name: "All bookings" })).toHaveAttribute("href", "/bookings");
+
+        unpaidPage.unmount();
+        request.mockReset().mockResolvedValueOnce({ ...booking, priceCents: 1500, paid: true });
+        renderApp("/bookings/44", { modules: [bookingsModule] });
+        expect(await screen.findByText("15.00, paid")).toBeInTheDocument();
+        expect(screen.queryByRole("link", { name: "Take the payment" })).not.toBeInTheDocument();
+    });
+    it("renders cancelled and other appointment status labels and handles unknown bookings", async () => {
+        request.mockReset().mockResolvedValueOnce({ ...booking, status: "cancelled", paid: false });
+        renderApp("/bookings/44", { modules: [bookingsModule] });
+        expect(await screen.findByText("Cancelled")).toBeInTheDocument();
+        expect(screen.queryByRole("link", { name: "Take the payment" })).not.toBeInTheDocument();
+        for (const [status, label] of [["arrived", "Here now"], ["done", "Done"], ["no-show", "Didn't come"]]) {
+            request.mockReset().mockResolvedValueOnce({ ...booking, status });
+            renderApp("/bookings/44", { modules: [bookingsModule] });
+            expect(await screen.findByText(label)).toBeInTheDocument();
+        }
+        request.mockReset().mockRejectedValueOnce(new Error("Booking not found"));
+        renderApp("/bookings/99", { modules: [bookingsModule] });
+        expect(await screen.findByRole("alert")).toHaveTextContent("Booking not found");
+    });
+    it("opens the paid booking from the populated day table", async () => {
+        request.mockReset();
+        renderApp("/bookings/day", { modules: [bookingsModule] });
+        request.mockResolvedValueOnce([{ ...booking, clientName: "Ari Vale" }]).mockResolvedValueOnce({ ...booking, clientName: "Ari Vale", clientPhone: client.phone, priceCents: 1500, paid: true });
+        fireEvent.change(screen.getByLabelText("Day"), { target: { value: "2027-01-04" } });
+        fireEvent.click(screen.getByRole("button", { name: "Show day" }));
+        fireEvent.click(await screen.findByRole("link", { name: "Ari Vale" }));
+        expect(await screen.findByText("15.00, paid")).toBeInTheDocument();
+        expect(request).toHaveBeenCalledWith("GET", "/bookings/44");
+        expect(screen.queryByRole("link", { name: "Take the payment" })).not.toBeInTheDocument();
+        expect(screen.getByText("Booked")).toHaveAttribute("data-status", "booked");
+    });
     it("handles successful and rejected cancellation requests", async () => {
         setup();
         await screen.findByLabelText("Client");

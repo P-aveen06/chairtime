@@ -6,6 +6,7 @@ import DataTable from "../../components/DataTable.jsx";
 import Field from "../../components/Field.jsx";
 import Form from "../../components/Form.jsx";
 import { useLoad } from "../../hooks/use-load.js";
+import VisitPage from "./VisitPage.jsx";
 
 function DayBookingsPage() {
     const [bookings, setBookings] = useState(null);
@@ -24,7 +25,7 @@ function DayBookingsPage() {
     }
 
     const columns = [
-        { header: "Client", render: (booking) => booking.clientName },
+        { header: "Client", render: (booking) => <Link to={`/bookings/${booking.id}`}>{booking.clientName}</Link> },
         { header: "Staff member", render: (booking) => booking.staffName },
         { header: "Service", render: (booking) => booking.serviceName },
         { header: "Time", render: (booking) => `${booking.start} to ${booking.end}` },
@@ -77,7 +78,7 @@ function BookingsPage() {
 
     const loadError = clientsError || staffError || servicesError;
     const columns = [
-        { header: "Client", render: (booking) => booking.clientName },
+        { header: "Client", render: (booking) => <Link to={`/bookings/${booking.id}`}>{booking.clientName}</Link> },
         { header: "Staff member", render: (booking) => booking.staffName },
         { header: "Service", render: (booking) => booking.serviceName },
         { header: "Time", render: (booking) => `${booking.start} to ${booking.end}` },
@@ -101,4 +102,4 @@ function BookingsPage() {
     </section>;
 }
 
-export default { menu: { label: "Bookings", to: "/bookings", order: 5 }, routes: [{ path: "/bookings", element: <BookingsPage /> }, { path: "/bookings/day", element: <DayBookingsPage /> }] };
+export default { menu: { label: "Bookings", to: "/bookings", order: 5 }, routes: [{ path: "/bookings", element: <BookingsPage /> }, { path: "/bookings/day", element: <DayBookingsPage /> }, { path: "/bookings/:id", element: <VisitPage /> }] };
