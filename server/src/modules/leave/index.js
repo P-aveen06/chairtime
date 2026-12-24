@@ -1,5 +1,5 @@
-import { badRequest, conflict } from "../../shared/errors.js";
-import { readDate, readText } from "../../shared/validation.js";
+import { badRequest, conflict, notFound } from "../../shared/errors.js";
+import { readChoice, readDate, readId, readText } from "../../shared/validation.js";
 
 export const tables = `
     CREATE TABLE IF NOT EXISTS leave_requests (
@@ -22,6 +22,30 @@ export function routes(api, db) {
     api.get("/leave", (_request, response) => {
         const rows = db.prepare("SELECT id, person, firstDay, lastDay, reason, status FROM leave_requests ORDER BY firstDay, id").all();
         response.json(rows.map((row) => ({ ...row, days: daysBetween(row.firstDay, row.lastDay) })));
+    });
+
+    api.post("/leave/:id/answer", (request, response) => {
+        const id = readId(request.params, "id");
+        const status = readChoice(request.body, "status", ["approved", "declined"]);
+        const existing = db.prepare("SELECT status FROM leave_requests WHERE id = ?").get(id);
+        if (!existing) {
+            throw notFound("Request not found");
+        }
+        if (existing.status !== "asked") {
+            throw conflict("Already answered");
+        }
+        db.prepare("UPDATE leave_requests SET status = ? WHERE id = ?").run(status, id);
+        response.json({ status });
+    });
+
+    api.get("/leave/away", (request, response) => {
+        const date = readDate(request.query, "date");
+        const rows = db.prepare(`
+            SELECT person FROM leave_requests
+            WHERE status = 'approved' AND firstDay <= ? AND lastDay >= ?
+            ORDER BY person
+        `).all(date, date);
+        response.json(rows.map(({ person }) => person));
     });
 
     api.post("/leave", (request, response) => {
