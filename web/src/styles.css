@@ -425,7 +425,104 @@ tbody tr:last-child td {
     background: var(--accent);
 }
 
+.with-side {
+    display: grid;
+    gap: 1.25rem;
+}
+.with-side > * {
+    min-width: 0;
+}
+.card > h2 {
+    margin: 0 0 1rem;
+}
+.book-steps {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.75rem;
+    margin: 0 0 1.25rem;
+    padding: 0;
+    list-style: none;
+}
+.book-steps li {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    color: var(--muted);
+    font-weight: 600;
+}
+.book-steps span {
+    display: grid;
+    place-items: center;
+    width: 1.875rem;
+    height: 1.875rem;
+    border-radius: 50%;
+    background: var(--surface);
+}
+.book-steps [data-done="true"] span {
+    background: light-dark(#dcefe1, #1f3d2a);
+    color: light-dark(#1d5c36, #a5dfb9);
+}
+.book-steps [aria-current="step"] {
+    color: var(--text);
+}
+.book-steps [aria-current="step"] span {
+    background: var(--accent);
+    color: var(--on-accent);
+}
+.choice-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+    gap: 0.75rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.choice-card {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.125rem 0.75rem;
+    height: 100%;
+    padding: 1rem 1.25rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    color: var(--muted);
+    text-decoration: none;
+}
+.choice-card:hover {
+    border-color: var(--accent);
+    background: var(--badge-bg);
+}
+.choice-cards strong {
+    flex-basis: 100%;
+    color: var(--text);
+}
+.visit-summary p {
+    margin: 0 0 0.75rem;
+    color: var(--muted);
+}
+.visit-summary strong {
+    display: block;
+    color: var(--text);
+}
+.visit-summary .visit-total {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin: 0;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--border);
+    font-size: 1.125rem;
+}
+.visit-total strong {
+    font-size: 1.375rem;
+}
+
 @media (min-width: 60rem) {
+    .with-side {
+        grid-template-columns: minmax(0, 1fr) 19rem;
+        align-items: start;
+    }
     .app {
         display: grid;
         grid-template-columns: 15.5rem minmax(0, 1fr);
