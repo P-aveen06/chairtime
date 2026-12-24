@@ -81,7 +81,7 @@ function SuppliesPage() {
                 <Field label="Lowest" name="lowest" type="number" required />
             </Form>
             {loadError ? <p role="alert">{loadError.message}</p> : null}
-            <DataTable columns={columns} rows={supplies} emptyText="No supplies yet" />
+            <DataTable columns={columns} rows={supplies} emptyText="No supplies yet" emptyHint="Add what you use up, such as shampoo or gloves." />
         </section>
     );
 }

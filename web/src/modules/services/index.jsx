@@ -37,7 +37,7 @@ function ServicesPage() {
                 <Field label="Price" name="price" inputMode="decimal" required />
             </Form>
             {loadError ? <p role="alert">{loadError.message}</p> : null}
-            <DataTable columns={columns} rows={services} emptyText="No services yet" />
+            <DataTable columns={columns} rows={services} emptyText="No services yet" emptyHint="Add your first service with the form above." />
         </section>
     );
 }

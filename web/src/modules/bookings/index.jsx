@@ -97,7 +97,7 @@ function BookingsPage() {
         {loadError ? <p role="alert">{loadError.message}</p> : null}
         {result ? <p>Booked {result.start} to {result.end}</p> : null}
         {tableError ? <p role="alert">{tableError.message}</p> : null}
-        <DataTable columns={columns} rows={bookings} emptyText="No bookings yet" />
+        <DataTable columns={columns} rows={bookings} emptyText="No bookings yet" emptyHint="Add a service, a person and a client first. Then book the first visit above." />
     </section>;
 }
 
