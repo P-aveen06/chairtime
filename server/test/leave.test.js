@@ -34,6 +34,50 @@ test("leave requests validate required text and real dates", async (t) => {
     assert.equal(oneDay.body.days, 1);
 });
 
+test("leave requests can be answered once with an allowed status", async (t) => {
+    const request = await startApp(t);
+    for (const status of ["approved", "declined"]) {
+        const created = await request("POST", "/api/leave", leave(`Person ${status}`));
+        assert.deepEqual(await request("POST", `/api/leave/${created.body.id}/answer`, { status }), {
+            status: 200, body: { status },
+        });
+    }
+    const invalid = await request("POST", "/api/leave/1/answer", { status: "pending" });
+    assert.deepEqual(invalid, { status: 400, body: { error: "status must be one of approved, declined" } });
+    assert.deepEqual(await request("POST", "/api/leave/1/answer", { status: "declined" }), {
+        status: 409, body: { error: "Already answered" },
+    });
+    assert.deepEqual(await request("POST", "/api/leave/99999/answer", { status: "approved" }), {
+        status: 404, body: { error: "Request not found" },
+    });
+});
+
+test("away lists approved requests inclusively and alphabetically and validates date", async (t) => {
+    const request = await startApp(t);
+    assert.deepEqual(await request("GET", "/api/leave/away?date=2027-02-03"), { status: 200, body: [] });
+    for (const [person, firstDay, lastDay, status] of [
+        ["Nora Vale", "2027-02-03", "2027-02-05", "approved"],
+        ["Ari Bell", "2027-02-01", "2027-02-03", "approved"],
+        ["Milo Gray", "2027-02-02", "2027-02-04", "approved"],
+        ["Tess Rowan", "2027-02-03", "2027-02-04", "declined"],
+    ]) {
+        const created = await request("POST", "/api/leave", leave(person, firstDay, lastDay));
+        await request("POST", `/api/leave/${created.body.id}/answer`, { status });
+    }
+    assert.deepEqual(await request("GET", "/api/leave/away?date=2027-02-03"), {
+        status: 200, body: ["Ari Bell", "Milo Gray", "Nora Vale"],
+    });
+    for (const path of ["/api/leave/away", "/api/leave/away?date="]) {
+        assert.deepEqual(await request("GET", path), { status: 400, body: { error: "date is required" } });
+    }
+    const invalid = await request("GET", "/api/leave/away?date=2027-02-30");
+    assert.equal(invalid.status, 400);
+    assert.ok(invalid.body.error);
+    assert.deepEqual(await request("GET", "/api/leave/away?date=2027-02-03"), {
+        status: 200, body: ["Ari Bell", "Milo Gray", "Nora Vale"],
+    });
+});
+
 test("overlap conflicts ignore person case and include touching dates", async (t) => {
     const request = await startApp(t);
     assert.equal((await request("POST", "/api/leave", leave())).status, 201);
