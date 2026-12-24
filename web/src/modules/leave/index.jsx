@@ -16,6 +16,7 @@ function LeavePage() {
     const loadRequests = useCallback(() => request("GET", "/leave"), []);
     const { data: requests = [], error: loadError, reload } = useLoad(loadRequests, []);
     const [actionError, setActionError] = useState(null);
+    const [away, setAway] = useState(null);
 
     async function askForLeave(values) {
         setActionError(null);
@@ -26,6 +27,12 @@ function LeavePage() {
             reason: values.reason,
         });
         await reload();
+    }
+
+    async function checkAway(values) {
+        if (!values.date) throw new Error("date is required");
+        const people = await request("GET", `/leave/away?date=${encodeURIComponent(values.date)}`);
+        setAway(people);
     }
 
     async function answer(item, status) {
@@ -41,8 +48,8 @@ function LeavePage() {
         { header: "Reason", render: (item) => item.reason },
         { header: "Status", render: (item) => statusLabel(item.status) },
         { header: "Actions", render: (item) => item.status === "asked" ? <>
-            <ActionButton onClick={() => answer(item, "approved")} onError={setActionError}>Approve {item.person}</ActionButton>{" "}
-            <ActionButton variant="danger" onClick={() => answer(item, "declined")} onError={setActionError}>Decline {item.person}</ActionButton>
+            <ActionButton onClick={() => answer(item, "approved")} onError={setActionError}>Approve {item.person} {item.firstDay}</ActionButton>{" "}
+            <ActionButton variant="danger" onClick={() => answer(item, "declined")} onError={setActionError}>Decline {item.person} {item.firstDay}</ActionButton>
         </> : "" },
     ];
 
@@ -54,6 +61,10 @@ function LeavePage() {
             <Field label="Last day" name="lastDay" type="date" required />
             <Field label="Reason" name="reason" required />
         </Form>
+        <Form initialValues={{ date: "" }} submitLabel="Check date" onSubmit={checkAway} resetOnSuccess={false}>
+            <Field label="Who is away on" name="date" type="date" />
+        </Form>
+        {away !== null ? <p>{away.length ? away.join(", ") : "Everyone is in"}</p> : null}
         {loadError ? <p role="alert">{loadError.message}</p> : null}
         {actionError ? <p role="alert">{actionError.message}</p> : null}
         <DataTable columns={columns} rows={requests} emptyText="No leave requests yet" />
