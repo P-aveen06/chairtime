@@ -1,6 +1,12 @@
-export default function DataTable({ columns, rows, emptyText }) {
+export default function DataTable({ columns, rows, emptyText, emptyHint }) {
     if (rows.length === 0) {
-        return <p className="empty">{emptyText}</p>;
+        return (
+            <div className="empty">
+                <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M14 6v18h20V6zM10 20v8h28v-8M24 28v10M14 42c2-3 6-4 10-4s8 1 10 4" /></svg>
+                <p><strong>{emptyText}</strong></p>
+                {emptyHint ? <p>{emptyHint}</p> : null}
+            </div>
+        );
     }
     return (
         <>

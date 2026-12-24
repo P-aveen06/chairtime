@@ -30,7 +30,7 @@ function StaffPage() {
                 <Field label="Job title" name="title" required />
             </Form>
             {loadError ? <p role="alert">{loadError.message}</p> : null}
-            <DataTable columns={columns} rows={staff} emptyText="No staff yet" />
+            <DataTable columns={columns} rows={staff} emptyText="No staff yet" emptyHint="Add the first person with the form above." />
         </section>
     );
 }
