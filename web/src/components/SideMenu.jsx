@@ -1,6 +1,7 @@
 import { NavLink } from "react-router";
 import { appName } from "../app-info.js";
 import { brandPicture, groupMenu } from "../menu-groups.js";
+import ColorSwitch from "./ColorSwitch.jsx";
 
 function Picture({ path }) {
     return <svg className="menu-picture" viewBox="0 0 24 24" aria-hidden="true"><path d={path} /></svg>;
@@ -26,6 +27,7 @@ export default function SideMenu({ menu }) {
                     </div>
                 ))}
             </nav>
+            <ColorSwitch />
         </header>
     );
 }
