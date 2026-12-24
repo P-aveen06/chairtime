@@ -24,7 +24,7 @@ function CalendarPage() {
     return <section>
         <h1>{formatDay(selected)}</h1>
         <Notice>{error?.message}</Notice>
-        <Field label="Day to show" name="date" type="date" value={selected} onChange={(date) => { navigate(`/calendar?date=${encodeURIComponent(date)}`); }} />
+        <Field label="Day to show" name="date" type="date" value={selected} onChange={(date) => { void navigate(`/calendar?date=${encodeURIComponent(date)}`); }} />
         {day && people.length === 0 ? <DataTable columns={[]} rows={[]} emptyText="No staff yet" emptyHint="Add the people who work here on the Staff page. Each one gets a column." /> : null}
         {day && people.length > 0 ? <div className="calendar" style={{ "--people": people.length, "--hours": hours }}>
             <div className="calendar-hours" aria-hidden="true">{Array.from({ length: hours }, (_, index) => <span key={index}>{String(firstHour + index).padStart(2, "0")}:00</span>)}</div>
