@@ -18,3 +18,6 @@
     --nav-current-bg: light-dark(#8a2a56, #f5a3c4);
     --nav-current-text: light-dark(#ffffff, #3a0c20);
 }
+
+:root[data-colors="light"] { color-scheme: light }
+:root[data-colors="dark"] { color-scheme: dark }
