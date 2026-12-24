@@ -131,6 +131,40 @@ describe("Bookings module", () => {
         expect(screen.queryByRole("button", { name: "Cancel Meera Iyer 10:00" })).not.toBeInTheDocument();
         expect(screen.getByRole("button", { name: "Cancel Asha Rao 11:00" })).toBeInTheDocument();
     });
+    it("renders unpaid and paid appointment details and payment navigation", async () => {
+        request.mockReset().mockResolvedValueOnce({ ...booking, clientPhone: client.phone, priceCents: 1500, paid: false });
+        const unpaidPage = renderApp("/bookings/44", { modules: [bookingsModule] });
+        expect(await screen.findByRole("heading", { name: client.name })).toBeInTheDocument();
+        expect(screen.getByText("Contour Test with Talia Test")).toBeInTheDocument();
+        expect(screen.getByText("Booked")).toBeInTheDocument();
+        expect(screen.getByText("Monday 4 January")).toBeInTheDocument();
+        expect(screen.getByText("10:00 to 10:45")).toBeInTheDocument();
+        expect(screen.getByText(client.phone)).toBeInTheDocument();
+        expect(screen.getByText("15.00, not paid yet")).toBeInTheDocument();
+        expect(screen.getByRole("link", { name: "Open client" })).toHaveAttribute("href", "/clients/11");
+        expect(screen.getByRole("link", { name: "Take the payment" })).toHaveAttribute("href", "/payments");
+        expect(screen.getByRole("link", { name: "All bookings" })).toHaveAttribute("href", "/bookings");
+
+        unpaidPage.unmount();
+        request.mockReset().mockResolvedValueOnce({ ...booking, priceCents: 1500, paid: true });
+        renderApp("/bookings/44", { modules: [bookingsModule] });
+        expect(await screen.findByText("15.00, paid")).toBeInTheDocument();
+        expect(screen.queryByRole("link", { name: "Take the payment" })).not.toBeInTheDocument();
+    });
+    it("renders cancelled and other appointment status labels and handles unknown bookings", async () => {
+        request.mockReset().mockResolvedValueOnce({ ...booking, status: "cancelled", paid: false });
+        renderApp("/bookings/44", { modules: [bookingsModule] });
+        expect(await screen.findByText("Cancelled")).toBeInTheDocument();
+        expect(screen.queryByRole("link", { name: "Take the payment" })).not.toBeInTheDocument();
+        for (const [status, label] of [["arrived", "Here now"], ["done", "Done"], ["no-show", "Didn't come"]]) {
+            request.mockReset().mockResolvedValueOnce({ ...booking, status });
+            renderApp("/bookings/44", { modules: [bookingsModule] });
+            expect(await screen.findByText(label)).toBeInTheDocument();
+        }
+        request.mockReset().mockRejectedValueOnce(new Error("Booking not found"));
+        renderApp("/bookings/99", { modules: [bookingsModule] });
+        expect(await screen.findByRole("alert")).toHaveTextContent("Booking not found");
+    });
     it("handles successful and rejected cancellation requests", async () => {
         setup();
         await screen.findByLabelText("Client");

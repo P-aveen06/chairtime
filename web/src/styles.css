@@ -425,6 +425,15 @@ tbody tr:last-child td {
     background: var(--accent);
 }
 
+.lead { margin: 0 0 1rem; color: var(--muted) }
+.card { margin: 0; padding: 1.25rem 1.5rem; border-radius: var(--radius); background: var(--surface) }
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 1rem 1.5rem }
+.facts dt { color: var(--muted); font-size: 0.8125rem }
+.facts dd { margin: 0; font-weight: 600 }
+.link-row { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; margin: 1rem 0 }
+.badge[data-status="arrived"] { border-color: transparent; background: light-dark(#dcefe1, #1f3d2a); color: light-dark(#1d5c36, #a5dfb9) }
+.badge[data-status="cancelled"], .badge[data-status="no-show"] { border-color: transparent; background: light-dark(#fbe3df, #4a231f); color: var(--danger) }
+
 @media (min-width: 60rem) {
     .app {
         display: grid;
