@@ -6,10 +6,11 @@ import { centsToText } from "../../format.js";
 import { useLoad } from "../../hooks/use-load.js";
 import ChooseCards from "./ChooseCards.jsx";
 import ChooseTime from "./ChooseTime.jsx";
+import ChooseClient from "./ChooseClient.jsx";
 import { addMinutes, formatDay } from "../../dates.js";
 import { readChosen, visitAddress } from "./visit-address.js";
 
-const steps = ["Service", "Person", "Time", "Client"];
+const steps = ["Service", "Person", "Time", "Client", "Check"];
 const staffColumns = [{ header: "Staff", render: (item) => item.name }];
 
 function BookingSteps({ openIndex, stepLink, timeDone }) {
@@ -22,23 +23,32 @@ function BookingSteps({ openIndex, stepLink, timeDone }) {
     })}</ol>;
 }
 
-function StepContent({ openIndex, serviceError, staffError, services, staff, choices, staffEmpty }) {
-    if (openIndex === 0) return <>
-        <h2>What will it be?</h2>
-        {serviceError ? <p role="alert">{serviceError.message}</p> : null}
-        {services.length === 0 ? <DataTable columns={[{ header: "Service", render: (item) => item.name }]} rows={services} emptyText="No services yet" emptyHint="Add what you offer on the Services page first." /> : <ChooseCards items={services} to={(item) => visitAddress(choices, { service: String(item.id), staff: "", date: "", start: "", client: "" })} renderDetails={(item) => <><span>{item.minutes} min</span><span>{centsToText(item.priceCents)}</span></>} />}
-        {staffEmpty}
-    </>;
-    if (openIndex === 1) return <>
-        <h2>With whom?</h2>
-        {staffError ? <p role="alert">{staffError.message}</p> : null}
-        {staffEmpty ?? <ChooseCards items={staff} to={(item) => visitAddress(choices, { staff: String(item.id), date: "", start: "", client: "" })} renderDetails={(item) => <span>{item.title}</span>} />}
-    </>;
-    if (openIndex === 2) return <>
-        <ChooseTime choices={choices} />
-        {!choices.date ? <p>Choose the rest on the <Link to="/bookings">Bookings page</Link>.</p> : null}
-    </>;
-    return <p>Choose the rest on the <Link to="/bookings">Bookings page</Link>.</p>;
+function ServiceStep({ serviceError, services, choices, staffEmpty }) {
+    return <><h2>What will it be?</h2>{serviceError ? <p role="alert">{serviceError.message}</p> : null}{services.length === 0 ? <DataTable columns={[{ header: "Service", render: (item) => item.name }]} rows={services} emptyText="No services yet" emptyHint="Add what you offer on the Services page first." /> : <ChooseCards items={services} to={(item) => visitAddress(choices, { service: String(item.id), staff: "", date: "", start: "", client: "" })} renderDetails={(item) => <><span>{item.minutes} min</span><span>{centsToText(item.priceCents)}</span></>} />}{staffEmpty}</>;
+}
+
+function StaffStep({ staffError, staff, choices, staffEmpty }) {
+    return <><h2>With whom?</h2>{staffError ? <p role="alert">{staffError.message}</p> : null}{staffEmpty ?? <ChooseCards items={staff} to={(item) => visitAddress(choices, { staff: String(item.id), date: "", start: "", client: "" })} renderDetails={(item) => <span>{item.title}</span>} />}</>;
+}
+
+function StepContent({ openIndex, serviceError, staffError, services, staff, clients, choices, staffEmpty, reloadClients }) {
+    switch (openIndex) {
+        case 0: return <ServiceStep serviceError={serviceError} services={services} choices={choices} staffEmpty={staffEmpty} />;
+        case 1: return <StaffStep staffError={staffError} staff={staff} choices={choices} staffEmpty={staffEmpty} />;
+        case 2: return <>
+            <ChooseTime choices={choices} />
+            {!choices.date ? <p>Choose the rest on the <Link to="/bookings">Bookings page</Link>.</p> : null}
+        </>;
+        case 3: return <ChooseClient clients={clients} choices={choices} reload={reloadClients} />;
+        default: return <p>Choose the rest on the <Link to="/bookings">Bookings page</Link>.</p>;
+    }
+}
+
+function stepIndex(service, person, chosen, client) {
+    if (!service) return 0;
+    if (!person) return 1;
+    if (!chosen.date || !chosen.start) return 2;
+    return client ? 4 : 3;
 }
 
 function BookingPage() {
@@ -46,15 +56,15 @@ function BookingPage() {
     const chosen = readChosen(new URLSearchParams(location.search));
     const loadServices = useCallback(() => request("GET", "/services"), []);
     const loadStaff = useCallback(() => request("GET", "/staff"), []);
+    const loadClients = useCallback(() => request("GET", "/clients"), []);
     const { data: services = [], error: serviceError } = useLoad(loadServices, []);
     const { data: staff = [], error: staffError } = useLoad(loadStaff, []);
+    const { data: clients = [], reload: reloadClients } = useLoad(loadClients, []);
     const service = services.find((item) => String(item.id) === chosen.service);
     const person = staff.find((item) => String(item.id) === chosen.staff);
-    const choices = { ...chosen, service: service ? chosen.service : "", staff: person ? chosen.staff : "" };
-    let openIndex = 0;
-    if (service) openIndex = 1;
-    if (service && person) openIndex = 2;
-    if (service && person && chosen.date && chosen.start) openIndex = 3;
+    const client = clients.find((item) => String(item.id) === chosen.client);
+    const choices = { ...chosen, service: service ? chosen.service : "", staff: person ? chosen.staff : "", client: client ? chosen.client : "" };
+    const openIndex = stepIndex(service, person, chosen, client);
 
     function stepLink(index) {
         const retained = {};
@@ -69,7 +79,7 @@ function BookingPage() {
             <BookingSteps openIndex={openIndex} stepLink={stepLink} timeDone={Boolean(chosen.date && chosen.start)} />
             <div className="with-side">
                 <div className="card">
-                    <StepContent openIndex={openIndex} serviceError={serviceError} staffError={staffError} services={services} staff={staff} choices={choices} staffEmpty={staffEmpty} />
+                    <StepContent openIndex={openIndex} serviceError={serviceError} staffError={staffError} services={services} staff={staff} clients={clients} choices={choices} staffEmpty={staffEmpty} reloadClients={reloadClients} />
                 </div>
                 <aside className="card visit-summary">
                     <h2>Your visit</h2>
@@ -77,6 +87,7 @@ function BookingPage() {
                         <p><strong>{service.name}</strong>20 min</p>
                         {person ? <p><strong>{person.name}</strong>{person.title}</p> : null}
                         {chosen.date && chosen.start ? <p><strong>{formatDay(chosen.date)}</strong>{chosen.start} to {addMinutes(chosen.start, service.minutes)}</p> : null}
+                        {client ? <><p><strong>{client.name}</strong></p><p>{client.phone}</p></> : null}
                         <p className="visit-total"><span>Total</span><strong>{centsToText(service.priceCents)}</strong></p>
                     </>}
                 </aside>
