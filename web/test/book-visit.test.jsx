@@ -10,11 +10,12 @@ import { request } from "../src/api.js";
 
 const service = { id: 4, name: "Beard trim", minutes: 20, priceCents: 1500 };
 const person = { id: 8, name: "Luz North", title: "Stylist" };
-function setup(path = "/book", services = [service], staff = [person], slots = []) {
+function setup(path = "/book", services = [service], staff = [person], slots = [], clients = []) {
     cleanup();
     request.mockReset().mockImplementation((_method, path) => {
         if (path === "/services") return Promise.resolve(services);
         if (path === "/staff") return Promise.resolve(staff);
+        if (path === "/clients") return Promise.resolve(clients);
         if (path.includes("free-days")) return Promise.resolve(Array.from({ length: 7 }, (_, index) => {
             const states = ["open", "full", "closed", "closed", "closed", "closed", "closed"];
             return { date: `2027-01-${String(index + 4).padStart(2, "0")}`, state: states[index], count: index === 0 ? 12 : 0 };
@@ -39,7 +40,7 @@ describe("Book visit", () => {
         expect(screen.getByText("Nothing chosen yet")).toBeInTheDocument();
         const list = document.querySelector(".book-steps");
         expect(list).toHaveClass("book-steps");
-        expect([...list.children].map((li) => li.textContent)).toEqual(["1Service", "2Person", "3Time", "4Client"]);
+        expect([...list.children].map((li) => li.textContent)).toEqual(["1Service", "2Person", "3Time", "4Client", "5Check"]);
         expect(list.children[0]).toHaveAttribute("aria-current", "step");
         expect(list.children[0]).toHaveAttribute("data-done", "false");
         expect(list.querySelector("span")).toHaveAttribute("aria-hidden", "true");
@@ -68,6 +69,89 @@ describe("Book visit", () => {
         expect(screen.getByText("Stylist")).toBeInTheDocument();
         expect(window.location.search).toContain("service=4");
         expect(window.location.search).toContain("staff=8");
+    });
+    it("loads clients alongside services and staff", async () => {
+        setup();
+        await screen.findByRole("heading", { name: "What will it be?" });
+        expect(request).toHaveBeenCalledWith("GET", "/services");
+        expect(request).toHaveBeenCalledWith("GET", "/staff");
+        expect(request).toHaveBeenCalledWith("GET", "/clients");
+    });
+    it("shows and searches clients for a completed time choice", async () => {
+        const clients = [{ id: 1, name: "Ari Lane", phone: "555-0101" }, { id: 2, name: "Mina Vale", phone: "555-0202" }];
+        setup("/book?service=4&staff=8&date=2027-01-04&start=10%3A00", [service], [person], [], clients);
+        expect(await screen.findByRole("heading", { name: "For whom?" })).toBeInTheDocument();
+        expect(request).toHaveBeenCalledWith("GET", "/clients");
+        expect(screen.getByRole("link", { name: /Ari Lane/ })).toBeInTheDocument();
+        fireEvent.change(screen.getByLabelText("Find a client"), { target: { value: "MINA" } });
+        expect(screen.getByRole("link", { name: /Mina Vale/ })).toBeInTheDocument();
+        fireEvent.change(screen.getByLabelText("Find a client"), { target: { value: "0202" } });
+        expect(screen.getByRole("link", { name: /Mina Vale/ })).toBeInTheDocument();
+        fireEvent.change(screen.getByLabelText("Find a client"), { target: { value: "VALE" } });
+        expect(screen.getByRole("link", { name: /Mina Vale/ })).toBeInTheDocument();
+        fireEvent.change(screen.getByLabelText("Find a client"), { target: { value: "nope" } });
+        expect(screen.getByText("Nobody found. Add a new client below.")).toBeInTheDocument();
+    });
+    it("selects a client into Your visit and leaves Check incomplete", async () => {
+        const clients = [{ id: 1, name: "Ari Lane", phone: "555-0101" }];
+        setup("/book?service=4&staff=8&date=2027-01-04&start=10%3A00", [service], [person], [], clients);
+        fireEvent.click(await screen.findByRole("link", { name: /Ari Lane/ }));
+        expect(await screen.findByText("555-0101")).toBeInTheDocument();
+        expect(screen.getByRole("complementary")).toHaveTextContent("Ari Lane");
+        expect(screen.getByRole("complementary")).toHaveTextContent("555-0101");
+        expect(await screen.findByText((_, element) => element.tagName === "P" && element.textContent === "Choose the rest on the Bookings page.")).toBeInTheDocument();
+    });
+    it("limits matching clients to eight and supports adding and choosing", async () => {
+        const clients = Array.from({ length: 11 }, (_, index) => ({ id: index + 1, name: `Client ${index + 1}`, phone: `555-${index}` }));
+        setup("/book?service=4&staff=8&date=2027-01-04&start=10%3A00", [service], [person], [], clients);
+        expect(await screen.findByRole("heading", { name: "For whom?" })).toBeInTheDocument();
+        expect(screen.getAllByRole("link", { name: /555-/ })).toHaveLength(8);
+        expect(screen.getByText("And 3 more. Type a name or a phone number.")).toBeInTheDocument();
+    });
+    it("adds a client, reloads clients, and shows the chosen client in Your visit", async () => {
+        setup("/book?service=4&staff=8&date=2027-01-04&start=10%3A00");
+        await screen.findByRole("heading", { name: "For whom?" });
+        request.mockImplementation((method, path) => {
+            if (path === "/services") return Promise.resolve([service]);
+            if (path === "/staff") return Promise.resolve([person]);
+            if (path === "/clients" && method === "POST") return Promise.resolve({ id: 23 });
+            if (path === "/clients") return Promise.resolve([{ id: 23, name: "Nia Gray", phone: "555-2323" }]);
+            return Promise.resolve([]);
+        });
+        fireEvent.change(screen.getByLabelText("New name"), { target: { value: "Nia Gray" } });
+        fireEvent.change(screen.getByLabelText("Phone"), { target: { value: "555-2323" } });
+        fireEvent.click(screen.getByRole("button", { name: "Add and choose" }));
+        expect(await screen.findByText("Nia Gray")).toBeInTheDocument();
+        expect(screen.getByText("555-2323")).toBeInTheDocument();
+        expect(screen.getByText("Choose the rest on the", { exact: false })).toBeInTheDocument();
+        const clientGets = request.mock.calls.filter(([method, path]) => method === "GET" && path === "/clients");
+        expect(clientGets.length).toBeGreaterThanOrEqual(2);
+        expect(request.mock.calls.findIndex(([method, path]) => method === "POST" && path === "/clients")).toBeLessThan(request.mock.calls.findIndex(([method, path], index) => index > 3 && method === "GET" && path === "/clients"));
+    });
+    it("shows an API message after an unsuccessful add", async () => {
+        setup("/book?service=4&staff=8&date=2027-01-04&start=10%3A00");
+        await screen.findByRole("heading", { name: "For whom?" });
+        request.mockImplementation((method, path) => {
+            if (path === "/clients" && method === "POST") return Promise.reject(new Error("Could not add client"));
+            if (path === "/services") return Promise.resolve([service]);
+            if (path === "/staff") return Promise.resolve([person]);
+            return Promise.resolve([]);
+        });
+        fireEvent.change(screen.getByLabelText("New name"), { target: { value: "Nia Gray" } });
+        fireEvent.click(screen.getByRole("button", { name: "Add and choose" }));
+        expect(await screen.findByRole("alert")).toHaveTextContent("Could not add client");
+    });
+    it("shows the API required-field message for an empty submission", async () => {
+        setup("/book?service=4&staff=8&date=2027-01-04&start=10%3A00");
+        await screen.findByRole("heading", { name: "For whom?" });
+        request.mockImplementation((method, path) => {
+            if (path === "/clients" && method === "POST") return Promise.reject(new Error("name is required"));
+            if (path === "/services") return Promise.resolve([service]);
+            if (path === "/staff") return Promise.resolve([person]);
+            return Promise.resolve([]);
+        });
+        fireEvent.click(screen.getByRole("button", { name: "Add and choose" }));
+        expect(await screen.findByRole("alert")).toHaveTextContent("name is required");
     });
     it("provides UTC date helpers", () => {
         expect(addDays("2027-01-04", 7)).toBe("2027-01-11");
