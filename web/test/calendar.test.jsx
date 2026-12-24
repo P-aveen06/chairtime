@@ -36,6 +36,26 @@ describe("Calendar module", () => {
         expect(calendar.querySelector(".calendar-hours").textContent).toContain("18:00");
     });
 
+    it("shows working, day-off, and not-working status with closed spans", async () => {
+        setup({ staff: [{ ...person(1, "Luz North", [visit(10, "11:00", "11:30")]), start: "10:00", end: "16:00" }, { ...person(2, "Mira East"), start: null, end: null, working: false }, { ...person(3, "Day Off"), start: null, end: null, working: false, dayOff: true }] });
+        expect(await screen.findByText("Barber, 10:00 to 16:00")).toBeInTheDocument();
+        const columns = document.querySelectorAll(".calendar-person");
+        expect(columns[0].querySelectorAll(".closed")).toHaveLength(2);
+        expect(columns[1].querySelector("p")).toHaveTextContent("not working");
+        expect(columns[1].querySelectorAll(".closed")).toHaveLength(1);
+        expect(columns[2].querySelector("p")).toHaveTextContent("day off");
+        expect(columns[2].querySelectorAll(".closed")).toHaveLength(1);
+    });
+
+    it("uses the calendar edge and keeps visits after closed blocks", async () => {
+        setup({ staff: [{ ...person(1, "Luz North", [visit(10, "10:00", "10:30")]), start: "09:00", end: "16:00" }, { ...person(2, "Day Off", [visit(11, "11:00", "11:30")]), start: null, end: null, working: false, dayOff: true }] });
+        expect(await screen.findByText("Barber, 09:00 to 16:00")).toBeInTheDocument();
+        const columns = document.querySelectorAll(".calendar-person");
+        expect(columns[0].querySelectorAll(".closed")).toHaveLength(1);
+        expect(columns[1].querySelectorAll(".closed")).toHaveLength(1);
+        expect(columns[1].querySelector(".calendar-day").children[1]).toHaveClass("visit");
+    });
+
     it.each([["arrived", false, "Here now"], ["done", false, "Done"], ["no-show", false, "Didn't come"], ["booked", true, "Paid"]])("shows %s status", async (status, paid, label) => {
         setup({ staff: [person(1, "Luz North", [visit(10, "10:00", "10:30", status, paid)])] });
         expect(await screen.findByText(label, { selector: "em" })).toBeInTheDocument();

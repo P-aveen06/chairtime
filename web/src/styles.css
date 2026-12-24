@@ -586,6 +586,7 @@ a.book-day[aria-current="date"] {
 .calendar-person p { margin: 0; color: var(--muted); font-size: 0.8125rem; line-height: 1.3 }
 .initials { display: grid; flex: none; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: 50%; background: var(--tone-bg); color: var(--text); font-size: 0.8125rem; font-weight: 700 }
 .calendar-day { position: relative; height: calc(var(--hours) * var(--hour)); border-left: 1px solid var(--border); background: repeating-linear-gradient(var(--border) 0 1px, transparent 1px var(--hour)) }
+.closed { position: absolute; top: calc(var(--from) / 60 * var(--hour)); right: 0; left: 0; height: calc(var(--length) / 60 * var(--hour)); background: repeating-linear-gradient(-45deg, var(--bg) 0 0.5rem, var(--surface) 0.5rem 1rem) }
 .visit { position: absolute; top: calc(var(--from) / 60 * var(--hour) + 2px); right: 0.5rem; left: 0.5rem; overflow: hidden; height: calc(var(--length) / 60 * var(--hour) - 4px); padding: 0.125rem 0.75rem; border-left: 5px solid var(--tone-line); border-radius: 0.75rem; background: var(--tone-bg); color: var(--text); font-size: 0.8125rem; line-height: 1.4; text-decoration: none }
 .visit:has(em) { padding-right: 5.5rem }
 .visit em { position: absolute; top: 0.1875rem; right: 0.5rem; padding: 0 0.5rem; border-radius: 999px; background: var(--surface); font-size: 0.75rem; font-style: normal; font-weight: 600 }

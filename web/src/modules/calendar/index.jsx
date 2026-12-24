@@ -28,7 +28,7 @@ function CalendarPage() {
         {day && people.length === 0 ? <DataTable columns={[]} rows={[]} emptyText="No staff yet" emptyHint="Add the people who work here on the Staff page. Each one gets a column." /> : null}
         {day && people.length > 0 ? <div className="calendar" style={{ "--people": people.length, "--hours": hours }}>
             <div className="calendar-hours" aria-hidden="true">{Array.from({ length: hours }, (_, index) => <span key={index}>{String(firstHour + index).padStart(2, "0")}:00</span>)}</div>
-            {people.map((person) => <PersonColumn key={person.id} person={person} firstHour={firstHour} />)}
+            {people.map((person) => <PersonColumn key={person.id} person={person} firstHour={firstHour} lastHour={firstHour + hours} />)}
         </div> : null}
     </section>;
 }
