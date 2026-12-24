@@ -13,9 +13,10 @@ export default function ChooseClient({ clients, choices, reload }) {
 
     async function addClient(values) {
         const created = await request("POST", "/clients", { name: values.name, phone: values.phone, email: values.email });
-        await request("GET", "/clients");
+        const clients = await request("GET", "/clients");
         reload();
-        navigate(visitAddress(choices, { client: String(created.id) }));
+        const selected = clients.find((client) => String(client.id) === String(created.id));
+        if (selected) navigate(visitAddress(choices, { client: String(selected.id) })).catch(() => {});
     }
 
     return <>

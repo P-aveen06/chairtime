@@ -74,10 +74,13 @@ describe("Book visit", () => {
         const clients = [{ id: 1, name: "Ari Lane", phone: "555-0101" }, { id: 2, name: "Mina Vale", phone: "555-0202" }];
         setup("/book?service=4&staff=8&date=2027-01-04&start=10%3A00", [service], [person], [], clients);
         expect(await screen.findByRole("heading", { name: "For whom?" })).toBeInTheDocument();
+        expect(request).toHaveBeenCalledWith("GET", "/clients");
         expect(screen.getByRole("link", { name: /Ari Lane/ })).toBeInTheDocument();
         fireEvent.change(screen.getByLabelText("Find a client"), { target: { value: "MINA" } });
         expect(screen.getByRole("link", { name: /Mina Vale/ })).toBeInTheDocument();
         fireEvent.change(screen.getByLabelText("Find a client"), { target: { value: "0202" } });
+        expect(screen.getByRole("link", { name: /Mina Vale/ })).toBeInTheDocument();
+        fireEvent.change(screen.getByLabelText("Find a client"), { target: { value: "VALE" } });
         expect(screen.getByRole("link", { name: /Mina Vale/ })).toBeInTheDocument();
         fireEvent.change(screen.getByLabelText("Find a client"), { target: { value: "nope" } });
         expect(screen.getByText("Nobody found. Add a new client below.")).toBeInTheDocument();
@@ -104,6 +107,10 @@ describe("Book visit", () => {
         fireEvent.click(screen.getByRole("button", { name: "Add and choose" }));
         expect(await screen.findByText("Nia Gray")).toBeInTheDocument();
         expect(screen.getByText("555-2323")).toBeInTheDocument();
+        expect(screen.getByText("Choose the rest on the", { exact: false })).toBeInTheDocument();
+        const clientGets = request.mock.calls.filter(([method, path]) => method === "GET" && path === "/clients");
+        expect(clientGets.length).toBeGreaterThanOrEqual(2);
+        expect(request.mock.calls.findIndex(([method, path]) => method === "POST" && path === "/clients")).toBeLessThan(request.mock.calls.findIndex(([method, path], index) => index > 3 && method === "GET" && path === "/clients"));
     });
     it("shows an API message after an unsuccessful add", async () => {
         setup("/book?service=4&staff=8&date=2027-01-04&start=10%3A00");

@@ -87,7 +87,7 @@ function BookingPage() {
                         <p><strong>{service.name}</strong>20 min</p>
                         {person ? <p><strong>{person.name}</strong>{person.title}</p> : null}
                         {chosen.date && chosen.start ? <p><strong>{formatDay(chosen.date)}</strong>{chosen.start} to {addMinutes(chosen.start, service.minutes)}</p> : null}
-                        {client ? <><p><strong>{client.name}</strong></p><p>{client.phone}</p></> : null}
+                        {client ? <><p><strong>{client.name}</strong><span>{client.phone}</span></p></> : null}
                         <p className="visit-total"><span>Total</span><strong>{centsToText(service.priceCents)}</strong></p>
                     </>}
                 </aside>
