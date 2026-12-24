@@ -155,3 +155,53 @@ test("missing related records return 404 without saving a booking", async (t) =>
         assert.equal(request.db.prepare("SELECT COUNT(*) AS count FROM bookings").get().count, 0);
     }
 });
+
+test("shared time conversions and moving bookings preserve duration and details", async (t) => {
+    const { request, client, staff, service } = await setup(t);
+    const { timeToMinutes, minutesToTime } = await import("../src/shared/times.js");
+    assert.equal(timeToMinutes("09:15"), 555);
+    assert.equal(minutesToTime(555), "09:15");
+    assert.equal(minutesToTime(1440), "24:00");
+    const created = await request("POST", "/api/bookings", bodyFor({ client, staff, service }));
+    const moved = await request("POST", `/api/bookings/${created.body.id}/move`, { date: "2027-01-05", start: "10:15" });
+    assert.equal(moved.status, 200);
+    assert.deepEqual({ ...moved.body, date: undefined, start: undefined, end: undefined },
+        { ...created.body, date: undefined, start: undefined, end: undefined });
+    assert.deepEqual([moved.body.date, moved.body.start, moved.body.end], ["2027-01-05", "10:15", "11:00"]);
+    const otherStaff = (await request("POST", "/api/staff", { name: "Tess Vale", title: "Stylist" })).body;
+    const reassigned = await request("POST", `/api/bookings/${created.body.id}/move`, { date: "2027-01-05", start: "11:00", staffId: otherStaff.id });
+    assert.equal(reassigned.body.staffId, otherStaff.id);
+    assert.equal(reassigned.body.staffName, otherStaff.name);
+});
+
+test("move conflict and same-day checks match booking creation", async (t) => {
+    const { request, client, staff, service } = await setup(t);
+    const booking = (await request("POST", "/api/bookings", bodyFor({ client, staff, service }))).body;
+    const blocker = await request("POST", "/api/bookings", bodyFor({ client, staff, service }, { start: "11:00" }));
+    assert.equal(blocker.status, 201);
+    assert.deepEqual(await request("POST", `/api/bookings/${booking.id}/move`, { date: "2027-01-04", start: "11:00" }),
+        { status: 409, body: { error: "This time is already booked" } });
+    assert.equal((await request("GET", `/api/bookings/${booking.id}`)).body.start, "10:00");
+    for (const [method, path, body] of [
+        ["POST", `/api/bookings/${booking.id}/move`, { date: "2027-01-04", start: "23:30" }],
+        ["POST", "/api/bookings", bodyFor({ client, staff, service }, { start: "23:30" })],
+    ]) assert.deepEqual(await request(method, path, body), { status: 400, body: { error: "The booking must end on the same day" } });
+});
+
+test("move validation order and status restrictions", async (t) => {
+    const { request, client, staff, service } = await setup(t);
+    assert.deepEqual(await request("POST", "/api/bookings/999999/move", {}), { status: 404, body: { error: "Booking not found" } });
+    const booking = (await request("POST", "/api/bookings", bodyFor({ client, staff, service }))).body;
+    for (const body of [{}, { date: "", start: "" }, { date: "2027-01-05" }]) {
+        assert.equal((await request("POST", `/api/bookings/${booking.id}/move`, body)).status, 400);
+    }
+    assert.deepEqual(await request("POST", `/api/bookings/${booking.id}/move`, { date: "2027-01-05", start: "23:30", staffId: 999 }),
+        { status: 404, body: { error: "Staff member not found" } });
+    assert.equal((await request("POST", `/api/bookings/${booking.id}/cancel`)).status, 200);
+    assert.deepEqual(await request("POST", `/api/bookings/${booking.id}/move`, {}), { status: 409, body: { error: "Only a booked visit can be moved" } });
+    const done = (await request("POST", "/api/bookings", bodyFor({ client, staff, service }, { start: "12:00" }))).body;
+    await request("POST", `/api/bookings/${done.id}/status`, { status: "arrived" });
+    await request("POST", `/api/bookings/${done.id}/status`, { status: "done" });
+    assert.deepEqual(await request("POST", `/api/bookings/${done.id}/move`, {}), { status: 409, body: { error: "Only a booked visit can be moved" } });
+});
+
