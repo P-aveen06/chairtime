@@ -17,6 +17,11 @@ export function todayText() {
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 }
 
+export function minutesOf(time) {
+    const [hours, minutes] = time.split(":").map(Number);
+    return hours * 60 + minutes;
+}
+
 export function addMinutes(time, minutes) {
     const [hours, mins] = time.split(":").map(Number);
     const total = hours * 60 + mins + minutes;
