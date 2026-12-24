@@ -17,7 +17,7 @@ function BookingSteps({ openIndex, stepLink, timeDone }) {
         const done = index < openIndex || (index === 2 && timeDone);
         const label = <><span aria-hidden="true">{index + 1}</span>{name}</>;
         return <li key={name} data-done={String(done)} aria-current={index === openIndex ? "step" : undefined}>
-            {done ? <Link to={stepLink(index)}>{label}</Link> : label}
+            {done ? <Link aria-label={`${index + 1}${name}`} to={stepLink(index)}>{label}</Link> : label}
         </li>;
     })}</ol>;
 }
@@ -58,7 +58,7 @@ function BookingPage() {
 
     function stepLink(index) {
         const retained = {};
-        for (const name of ["service", "staff", "date", "start", "client"].slice(0, index)) retained[name] = choices[name];
+        for (const name of ["service", "staff", "date", "start", "client"].slice(0, index === 2 ? 3 : index)) retained[name] = choices[name];
         return visitAddress({}, retained);
     }
 

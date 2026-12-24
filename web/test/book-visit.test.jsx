@@ -101,6 +101,10 @@ describe("Book visit", () => {
         expect(window.location.search).toContain("start=10%3A00");
         expect(await screen.findByText("10:00 to 10:20")).toBeInTheDocument();
         expect(screen.getByText("Monday 4 January")).toBeInTheDocument();
+        const timeStep = screen.getByRole("link", { name: "3Time" });
+        expect(timeStep).toHaveAttribute("href", expect.stringContaining("date=2027-01-04"));
+        fireEvent.click(timeStep);
+        expect(await screen.findByRole("heading", { name: "When?" })).toBeInTheDocument();
     });
     it("navigates weeks and displays the empty time state", async () => {
         setup("/book?service=4&staff=8&date=2027-01-04");
