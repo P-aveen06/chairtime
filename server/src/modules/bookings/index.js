@@ -1,5 +1,13 @@
 import { badRequest, conflict, notFound } from "../../shared/errors.js";
-import { readDate, readId, readTime, readWholeNumber } from "../../shared/validation.js";
+import { readChoice, readDate, readId, readTime, readWholeNumber } from "../../shared/validation.js";
+
+const STATUS_CHANGES = {
+    booked: ["arrived", "no-show"],
+    arrived: ["done", "booked"],
+    done: ["arrived"],
+    "no-show": ["booked"],
+    cancelled: [],
+};
 
 export const tables = `
     CREATE TABLE IF NOT EXISTS bookings (
@@ -38,6 +46,16 @@ export function routes(api, db) {
         const booking = bookingById(db, id);
         if (!booking) throw notFound("Booking not found");
         response.json(booking);
+    });
+
+    api.post("/bookings/:id/status", (request, response) => {
+        const id = readId(request.params, "id");
+        const status = readChoice(request.body, "status", Object.keys(STATUS_CHANGES));
+        const booking = db.prepare("SELECT status FROM bookings WHERE id = ?").get(id);
+        if (!booking) throw notFound("Booking not found");
+        if (!STATUS_CHANGES[booking.status].includes(status)) throw conflict("Status change not allowed");
+        db.prepare("UPDATE bookings SET status = ? WHERE id = ?").run(status, id);
+        response.json(bookingById(db, id));
     });
 
     api.post("/bookings/:id/cancel", (request, response) => {
@@ -91,15 +109,18 @@ export function routes(api, db) {
 }
 
 function bookingById(db, id) {
-    return db.prepare(`
+    const booking = db.prepare(`
         SELECT b.id, b.clientId, b.staffId, b.serviceId, b.date, b.start, b.end, b.status,
-            c.name AS clientName, s.name AS staffName, v.name AS serviceName
+            c.name AS clientName, c.phone AS clientPhone,
+            s.name AS staffName, v.name AS serviceName, v.priceCents,
+            EXISTS (SELECT 1 FROM payments p WHERE p.bookingId = b.id) AS paid
         FROM bookings b
         JOIN clients c ON c.id = b.clientId
         JOIN staff s ON s.id = b.staffId
         JOIN services v ON v.id = b.serviceId
         WHERE b.id = ?
     `).get(id);
+    return booking ? { ...booking, paid: Boolean(booking.paid) } : undefined;
 }
 
 function timeToMinutes(time) {

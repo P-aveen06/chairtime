@@ -21,7 +21,8 @@ test("creates a booking with computed end and related names", async (t) => {
     assert.deepEqual(result.body, {
         id: 1, clientId: client.id, staffId: staff.id, serviceId: service.id,
         date: "2027-01-04", start: "10:00", end: "10:45", status: "booked",
-        clientName: "Ari Vale", staffName: "Luz North", serviceName: "Layer Trim",
+        clientName: "Ari Vale", clientPhone: "555-2201", staffName: "Luz North", serviceName: "Layer Trim",
+        priceCents: 1200, paid: false,
     });
     assert.equal(typeof result.body.id, "number");
 });
@@ -80,6 +81,65 @@ test("validates the date and supports retrieving and cancelling bookings", async
     assert.equal((await request("POST", `/api/bookings/${created.body.id}/cancel`)).body.status, "cancelled");
     assert.equal((await request("GET", "/api/bookings?date=2027-01-04")).body[0].status, "cancelled");
     assert.deepEqual(await request("POST", `/api/bookings/${created.body.id}/cancel`), { status: 409, body: { error: "Booking is already cancelled" } });
+    assert.equal((await request("POST", "/api/bookings", bodyFor({ client, staff, service }))).status, 201);
+});
+
+test("status changes return whole bookings and enforce every transition", async (t) => {
+    const { request, client, staff, service } = await setup(t);
+    const transitions = [
+        [[], "arrived"], [[], "no-show"], [["arrived"], "done"],
+        [["arrived"], "booked"], [["arrived", "done"], "arrived"], [["no-show"], "booked"],
+    ];
+    for (const [setupStatuses, next] of transitions) {
+        const booking = (await request("POST", "/api/bookings", bodyFor({ client, staff, service }))).body;
+        for (const status of setupStatuses) {
+            assert.equal((await request("POST", `/api/bookings/${booking.id}/status`, { status })).status, 200);
+        }
+        const changed = await request("POST", `/api/bookings/${booking.id}/status`, { status: next });
+        assert.equal(changed.status, 200);
+        assert.equal(changed.body.status, next);
+        assert.equal(changed.body.clientPhone, client.phone);
+        assert.equal(changed.body.priceCents, service.priceCents);
+        assert.equal(changed.body.paid, false);
+        assert.deepEqual((await request("GET", `/api/bookings/${booking.id}`)).body, changed.body);
+        await request("POST", `/api/bookings/${booking.id}/cancel`);
+    }
+    const attempts = [
+        [[], "done"], [["arrived"], "no-show"], [["arrived", "done"], "booked"],
+        [["no-show"], "done"], [null, "booked"],
+    ];
+    for (const [setupStatuses, invalid] of attempts) {
+        const booking = (await request("POST", "/api/bookings", bodyFor({ client, staff, service }))).body;
+        if (setupStatuses === null) await request("POST", `/api/bookings/${booking.id}/cancel`);
+        else for (const status of setupStatuses) await request("POST", `/api/bookings/${booking.id}/status`, { status });
+        assert.deepEqual(await request("POST", `/api/bookings/${booking.id}/status`, { status: invalid }), {
+            status: 409, body: { error: "Status change not allowed" },
+        });
+        await request("POST", `/api/bookings/${booking.id}/cancel`);
+    }
+    assert.equal((await request("POST", "/api/bookings/999999/status", { status: "late" })).status, 400);
+    assert.deepEqual(await request("POST", "/api/bookings/999999/status", { status: "booked" }), {
+        status: 404, body: { error: "Booking not found" },
+    });
+    assert.equal(request.db.prepare("SELECT COUNT(*) AS count FROM sqlite_master WHERE type = 'table' AND name = 'bookings'").get().count, 1);
+});
+
+test("individual bookings report payment state and no-show retains its time until cancelled", async (t) => {
+    const { request, client, staff, service } = await setup(t);
+    const created = await request("POST", "/api/bookings", bodyFor({ client, staff, service }));
+    const id = created.body.id;
+    for (const response of [created, await request("GET", `/api/bookings/${id}`)]) {
+        assert.equal(response.body.clientPhone, client.phone);
+        assert.equal(response.body.priceCents, service.priceCents);
+        assert.equal(response.body.paid, false);
+    }
+    await request("POST", `/api/bookings/${id}/payment`, { method: "cash" });
+    assert.equal((await request("GET", `/api/bookings/${id}`)).body.paid, true);
+    assert.equal((await request("POST", `/api/bookings/${id}/status`, { status: "arrived" })).body.paid, true);
+    await request("POST", `/api/bookings/${id}/status`, { status: "no-show" });
+    assert.equal((await request("POST", "/api/bookings", bodyFor({ client, staff, service }))).status, 409);
+    const cancelled = await request("POST", `/api/bookings/${id}/cancel`);
+    assert.equal(cancelled.status, 200);
     assert.equal((await request("POST", "/api/bookings", bodyFor({ client, staff, service }))).status, 201);
 });
 
