@@ -36,6 +36,7 @@ describe("Leave module", () => {
         expect(screen.getByRole("heading", { name: "Leave" })).toBeInTheDocument();
         for (const label of ["Person", "First day", "Last day", "Reason"]) expect(screen.getByLabelText(label)).toBeInTheDocument();
         expect(screen.getByRole("button", { name: "Ask for leave" })).toBeInTheDocument();
+        expect(screen.getByLabelText("Who is away on")).toBeInTheDocument();
     });
 
     it("creates and reloads a request in the table", async () => {
@@ -77,22 +78,55 @@ describe("Leave module", () => {
     it("answers pending requests once and shows rejected answer errors", async () => {
         setup([entry]);
         await screen.findByText(entry.person);
+        expect(screen.getByRole("button", { name: "Approve Asha Rao 2027-02-01" })).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Decline Asha Rao 2027-02-01" })).toBeInTheDocument();
         request.mockResolvedValueOnce({ status: "approved" }).mockResolvedValueOnce([{ ...entry, status: "approved" }]);
-        fireEvent.click(screen.getByRole("button", { name: "Approve Asha Rao" }));
+        fireEvent.click(screen.getByRole("button", { name: "Approve Asha Rao 2027-02-01" }));
         expect(await screen.findByText("Approved")).toBeInTheDocument();
-        expect(screen.queryByRole("button", { name: "Approve Asha Rao" })).not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Approve Asha Rao 2027-02-01" })).not.toBeInTheDocument();
         cleanup();
         setup([entry]);
         await screen.findByText(entry.person);
         request.mockRejectedValueOnce(new Error("Already answered"));
-        fireEvent.click(screen.getByRole("button", { name: "Decline Asha Rao" }));
+        fireEvent.click(screen.getByRole("button", { name: "Decline Asha Rao 2027-02-01" }));
         expect(await screen.findByText("Already answered")).toBeInTheDocument();
-        expect(screen.getByRole("button", { name: "Decline Asha Rao" })).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Decline Asha Rao 2027-02-01" })).toBeInTheDocument();
+        request.mockResolvedValueOnce({ status: "declined" }).mockResolvedValueOnce([{ ...entry, status: "declined" }]);
+        fireEvent.click(screen.getByRole("button", { name: "Decline Asha Rao 2027-02-01" }));
+        expect(await screen.findByText("Declined")).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Approve Asha Rao 2027-02-01" })).not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Decline Asha Rao 2027-02-01" })).not.toBeInTheDocument();
+    });
+
+    it("checks who is away for a date and shows everyone in for an empty result", async () => {
+        setup();
+        await screen.findByText("No leave requests yet");
+        fireEvent.change(screen.getByLabelText("Who is away on"), { target: { value: "2031-04-12" } });
+        request.mockResolvedValueOnce(["Jordan Vale"]);
+        fireEvent.click(screen.getByRole("button", { name: "Check date" }));
+        expect(await screen.findByText("Jordan Vale")).toBeInTheDocument();
+        expect(request).toHaveBeenCalledWith("GET", "/leave/away?date=2031-04-12");
+        fireEvent.change(screen.getByLabelText("Who is away on"), { target: { value: "2031-05-01" } });
+        request.mockResolvedValueOnce([]);
+        fireEvent.click(screen.getByRole("button", { name: "Check date" }));
+        expect(await screen.findByText("Everyone is in")).toBeInTheDocument();
+    });
+
+    it("validates an empty date and shows rejected away lookup errors", async () => {
+        setup();
+        await screen.findByText("No leave requests yet");
+        fireEvent.click(screen.getByRole("button", { name: "Check date" }));
+        expect(await screen.findByText("date is required")).toBeInTheDocument();
+        fireEvent.change(screen.getByLabelText("Who is away on"), { target: { value: "2031-04-12" } });
+        request.mockRejectedValueOnce(new Error("Lookup failed"));
+        fireEvent.click(screen.getByRole("button", { name: "Check date" }));
+        expect(await screen.findByText("Lookup failed")).toBeInTheDocument();
+        expect(screen.getByLabelText("Who is away on")).toHaveValue("2031-04-12");
     });
 
     it("shows decline status for an answered request", async () => {
         setup([{ ...entry, status: "declined" }]);
         expect(await screen.findByText("Declined")).toBeInTheDocument();
-        await waitFor(() => expect(screen.queryByRole("button", { name: "Decline Asha Rao" })).not.toBeInTheDocument());
+        await waitFor(() => expect(screen.queryByRole("button", { name: "Decline Asha Rao 2027-02-01" })).not.toBeInTheDocument());
     });
 });
