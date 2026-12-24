@@ -1,5 +1,6 @@
 import { badRequest, conflict, notFound } from "../../shared/errors.js";
 import { readChoice, readDate, readId, readTime, readWholeNumber } from "../../shared/validation.js";
+import { minutesToTime, timeToMinutes } from "../../shared/times.js";
 
 const STATUS_CHANGES = {
     booked: ["arrived", "no-show"],
@@ -67,6 +68,27 @@ export function routes(api, db) {
         response.json({ ...booking, status: "cancelled" });
     });
 
+    api.post("/bookings/:id/move", (request, response) => {
+        const id = readId(request.params, "id");
+        const booking = db.prepare("SELECT * FROM bookings WHERE id = ?").get(id);
+        if (!booking) throw notFound("Booking not found");
+        if (booking.status !== "booked") throw conflict("Only a booked visit can be moved");
+
+        const date = readDate(request.body, "date");
+        const start = readTime(request.body, "start");
+        const staffId = request.body?.staffId === undefined
+            ? booking.staffId
+            : readWholeNumber(request.body, "staffId", { min: 1 });
+        if (!db.prepare("SELECT id FROM staff WHERE id = ?").get(staffId)) {
+            throw notFound("Staff member not found");
+        }
+        const end = checkedEnd(start, timeToMinutes(booking.end) - timeToMinutes(booking.start));
+        ensureNotBooked(db, staffId, date, start, end, id);
+        db.prepare("UPDATE bookings SET staffId = ?, date = ?, start = ?, end = ? WHERE id = ?")
+            .run(staffId, date, start, end, id);
+        response.json(bookingById(db, id));
+    });
+
     api.post("/bookings", (request, response) => {
         const clientId = readWholeNumber(request.body, "clientId", { min: 1 });
         const staffId = readWholeNumber(request.body, "staffId", { min: 1 });
@@ -85,19 +107,8 @@ export function routes(api, db) {
             throw notFound("Service not found");
         }
 
-        const startMinutes = timeToMinutes(start);
-        const endMinutes = startMinutes + service.minutes;
-        if (endMinutes > 24 * 60) {
-            throw badRequest("The booking must end on the same day");
-        }
-        const end = minutesToTime(endMinutes);
-        const overlap = db.prepare(`
-            SELECT id FROM bookings
-            WHERE staffId = ? AND date = ? AND status != 'cancelled' AND start < ? AND end > ?
-        `).get(staffId, date, end, start);
-        if (overlap) {
-            throw conflict("This time is already booked");
-        }
+        const end = checkedEnd(start, service.minutes);
+        ensureNotBooked(db, staffId, date, start, end);
 
         const result = db.prepare(`
             INSERT INTO bookings (clientId, staffId, serviceId, date, start, end)
@@ -123,15 +134,18 @@ function bookingById(db, id) {
     return booking ? { ...booking, paid: Boolean(booking.paid) } : undefined;
 }
 
-function timeToMinutes(time) {
-    const [hours, minutes] = time.split(":").map(Number);
-    return hours * 60 + minutes;
+function checkedEnd(start, duration) {
+    const endMinutes = timeToMinutes(start) + duration;
+    if (endMinutes > 24 * 60) throw badRequest("The booking must end on the same day");
+    return minutesToTime(endMinutes);
 }
 
-function minutesToTime(minutes) {
-    if (minutes === 24 * 60) {
-        return "24:00";
-    }
-    return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+function ensureNotBooked(db, staffId, date, start, end, exceptId = null) {
+    const overlap = db.prepare(`
+        SELECT id FROM bookings
+        WHERE staffId = ? AND date = ? AND status != 'cancelled' AND id != COALESCE(?, -1)
+            AND start < ? AND end > ?
+    `).get(staffId, date, exceptId, end, start);
+    if (overlap) throw conflict("This time is already booked");
 }
 

@@ -1,5 +1,6 @@
 import { notFound } from "../../shared/errors.js";
 import { readDate, readId, readWholeNumber } from "../../shared/validation.js";
+import { minutesToTime, timeToMinutes } from "../../shared/times.js";
 
 export function routes(api, db) {
     api.get("/staff/:id/open-slots", (request, response) => {
@@ -34,11 +35,3 @@ export function routes(api, db) {
     });
 }
 
-function timeToMinutes(time) {
-    const [hours, minutes] = time.split(":").map(Number);
-    return hours * 60 + minutes;
-}
-
-function minutesToTime(minutes) {
-    return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
-}
