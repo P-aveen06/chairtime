@@ -578,8 +578,14 @@ a.book-day[aria-current="date"] {
     background: var(--badge-bg);
 }
 
-.card > .choice-cards { margin: 1rem 0 }
-.card .form { margin: 0; padding: 0; border: 0 }
+.card > .choice-cards {
+    margin: 1rem 0
+}
+.card .form {
+    margin: 0;
+    padding: 0;
+    border: 0
+}
 
 @media (min-width: 60rem) {
     .with-side {
