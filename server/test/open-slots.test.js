@@ -76,6 +76,10 @@ test("free-days distinguishes fully booked, day off and missing hours", async (t
     }
     const base = `/api/staff/${staff.id}/free-days?serviceId=${service.id}&from=`;
     assert.deepEqual((await request("GET", `${base}2027-01-04&days=1`)).body, [{ date: "2027-01-04", state: "full", count: 0 }]);
+    assert.deepEqual((await request("GET", path(staff.id, service.id))).body, []);
+    const firstClient = (await request("GET", "/api/clients")).body.find(({ name }) => name === "Ari Vale");
+    const firstBooking = (await request("GET", "/api/bookings?date=2027-01-04")).body.find(({ clientId }) => clientId === firstClient.id);
+    assert.deepEqual((await request("GET", `${path(staff.id, service.id)}&movingId=${firstBooking.id}`)).body, ["09:00"]);
     await request("POST", `/api/staff/${staff.id}/days-off`, { date: "2027-01-04" });
     assert.deepEqual((await request("GET", `${base}2027-01-04&days=1`)).body, [{ date: "2027-01-04", state: "closed", count: 0 }]);
     assert.deepEqual((await request("GET", `${base}2027-01-05&days=1`)).body, [{ date: "2027-01-05", state: "closed", count: 0 }]);
