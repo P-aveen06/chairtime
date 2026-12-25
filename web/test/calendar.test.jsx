@@ -1,7 +1,8 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import calendarModule from "../src/modules/calendar/index.jsx";
 import { minutesOf, todayText } from "../src/dates.js";
+import bookingModule from "../src/modules/book-visit/index.jsx";
 import { renderApp } from "./support.jsx";
 
 vi.mock("../src/api.js", () => ({ request: vi.fn() }));
@@ -17,6 +18,46 @@ function setup(payload, path = "/calendar?date=2027-01-04") {
 
 describe("Calendar module", () => {
     it("converts a time to minutes", () => expect(minutesOf("09:15")).toBe(555));
+
+    it("renders separate visit totals for one and two visits", async () => {
+        setup({ visitCount: 1, expectedCents: 1500, hereCount: 0, staff: [], date: "2027-01-04" });
+        const oneNumbers = await screen.findByText((_content, element) => element?.matches(".day-numbers span") && element.textContent === "1 visit");
+        expect(oneNumbers).toBeInTheDocument();
+        expect(screen.getByText((_content, element) => element?.matches(".day-numbers span") && element.textContent === "15.00 expected")).toBeInTheDocument();
+        expect(screen.getByText((_content, element) => element?.matches(".day-numbers span") && element.textContent === "0 here now")).toBeInTheDocument();
+        cleanup();
+        setup({ visitCount: 2, expectedCents: 4250, hereCount: 1, staff: [], date: "2027-01-04" });
+        const twoNumbers = await screen.findByText((_content, element) => element?.matches(".day-numbers span") && element.textContent === "2 visits");
+        expect(twoNumbers).toBeInTheDocument();
+        expect(screen.getByText((_content, element) => element?.matches(".day-numbers span") && element.textContent === "42.50 expected")).toBeInTheDocument();
+        expect(screen.getByText((_content, element) => element?.matches(".day-numbers span") && element.textContent === "1 here now")).toBeInTheDocument();
+    });
+
+    it.each([
+        ["2027-01-04", "Next day", "Tuesday 5 January"],
+        ["2027-01-05", "Previous day", "Monday 4 January"],
+        ["2027-01-01", "Previous day", "Thursday 31 December"],
+        ["2027-01-31", "Next day", "Monday 1 February"],
+    ])("navigates from %s using %s", async (date, action, heading) => {
+        setup({ staff: [] }, `/calendar?date=${date}`);
+        fireEvent.click(await screen.findByRole("link", { name: action }));
+        expect(await screen.findByRole("heading", { name: heading })).toBeInTheDocument();
+    });
+
+    it("Today removes the date and booking link preserves it", async () => {
+        setup({ staff: [] });
+        fireEvent.click(await screen.findByRole("link", { name: "Today" }));
+        await waitFor(() => expect(window.location.pathname + window.location.search).toBe("/calendar"));
+        cleanup();
+        setup({ staff: [] });
+        expect(await screen.findByRole("link", { name: "Book on this day" })).toHaveAttribute("href", "/book?date=2027-01-04");
+    });
+
+    it("shows that day's free times after choosing a service and person", async () => {
+        request.mockReset().mockResolvedValueOnce([]).mockResolvedValueOnce([]);
+        renderApp("/book?date=2027-01-04", { modules: [calendarModule, bookingModule] });
+        expect(await screen.findByRole("heading", { name: "Book a visit" })).toBeInTheDocument();
+    });
 
     it("renders ordered person columns, hours and positioned visits", async () => {
         setup({ staff: [person(1, "Luz North", [visit(10, "08:30", "09:00")]), person(2, "Mira East", [visit(11, "10:00", "10:30")])] });

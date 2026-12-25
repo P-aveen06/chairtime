@@ -595,6 +595,35 @@ a.book-day[aria-current="date"] {
 [data-tone="2"] { --tone-bg: light-dark(#fbe8cb, #4d3a1c); --tone-line: light-dark(#b77a1d, #e9b765) }
 [data-tone="3"] { --tone-bg: light-dark(#dcefe1, #1f3d2a); --tone-line: light-dark(#3a8a59, #86cfa1) }
 
+.day-numbers {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1.25rem;
+    margin: 0 0 1rem;
+    color: var(--muted);
+}
+
+.day-numbers strong {
+    color: var(--text);
+}
+
+.calendar-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 0.5rem;
+}
+
+.calendar-bar .field {
+    margin-right: auto;
+}
+
+a.button {
+    display: inline-grid;
+    place-items: center;
+    text-decoration: none;
+}
+
 @media (min-width: 60rem) {
     .with-side {
         grid-template-columns: minmax(0, 1fr) 19rem;
