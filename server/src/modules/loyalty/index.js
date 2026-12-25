@@ -12,13 +12,31 @@ export const tables = `
         cardId INTEGER NOT NULL REFERENCES loyalty_cards(id) ON DELETE CASCADE,
         date TEXT NOT NULL,
         UNIQUE(cardId, date)
+    );
+    CREATE TABLE IF NOT EXISTS loyalty_free_visits (
+        id INTEGER PRIMARY KEY,
+        cardId INTEGER NOT NULL REFERENCES loyalty_cards(id) ON DELETE CASCADE,
+        date TEXT NOT NULL,
+        UNIQUE(cardId, date)
     )
 `;
 
 export function routes(api, db) {
+    const cardWithCounts = (id) => db.prepare(`
+        SELECT cards.id, cards.holder,
+            COUNT(stamps.id) - 10 * (SELECT COUNT(*) FROM loyalty_free_visits WHERE cardId = cards.id) AS stamps,
+            MAX(0, CAST((COUNT(stamps.id) - 10 * (SELECT COUNT(*) FROM loyalty_free_visits WHERE cardId = cards.id)) / 10 AS INTEGER)) AS freeVisits
+        FROM loyalty_cards AS cards
+        LEFT JOIN loyalty_stamps AS stamps ON stamps.cardId = cards.id
+        WHERE cards.id = ?
+        GROUP BY cards.id
+    `).get(id);
+
     api.get("/loyalty-cards", (_request, response) => {
         const cards = db.prepare(`
-            SELECT cards.id, cards.holder, COUNT(stamps.id) AS stamps, cards.freeVisits
+            SELECT cards.id, cards.holder,
+                COUNT(stamps.id) - 10 * (SELECT COUNT(*) FROM loyalty_free_visits WHERE cardId = cards.id) AS stamps,
+                MAX(0, CAST((COUNT(stamps.id) - 10 * (SELECT COUNT(*) FROM loyalty_free_visits WHERE cardId = cards.id)) / 10 AS INTEGER)) AS freeVisits
             FROM loyalty_cards AS cards
             LEFT JOIN loyalty_stamps AS stamps ON stamps.cardId = cards.id
             GROUP BY cards.id
@@ -49,7 +67,40 @@ export function routes(api, db) {
             throw conflict("Already stamped on this date");
         }
         db.prepare("INSERT INTO loyalty_stamps (cardId, date) VALUES (?, ?)").run(id, date);
-        const stamps = db.prepare("SELECT COUNT(*) AS count FROM loyalty_stamps WHERE cardId = ?").get(id).count;
-        response.status(201).json({ id, holder: card.holder, stamps, freeVisits: card.freeVisits });
+        response.status(201).json(cardWithCounts(id));
+    });
+
+    api.post("/loyalty-cards/:id/free-visits", (request, response) => {
+        const id = readId(request.params, "id");
+        const date = readDate(request.body, "date");
+        const card = cardWithCounts(id);
+        if (!card) {
+            throw notFound("Card not found");
+        }
+        if (card.stamps < 10) {
+            throw conflict("Not enough stamps");
+        }
+        const alreadyRedeemed = db.prepare("SELECT id FROM loyalty_free_visits WHERE cardId = ? AND date = ?").get(id, date);
+        if (alreadyRedeemed) {
+            throw conflict("Already redeemed on this date");
+        }
+        db.prepare("INSERT INTO loyalty_free_visits (cardId, date) VALUES (?, ?)").run(id, date);
+        response.status(201).json(cardWithCounts(id));
+    });
+
+    api.get("/loyalty-cards/:id", (request, response) => {
+        const id = readId(request.params, "id");
+        const card = cardWithCounts(id);
+        if (!card) {
+            throw notFound("Card not found");
+        }
+        const history = db.prepare(`
+            SELECT date, kind FROM (
+                SELECT date, 'stamp' AS kind FROM loyalty_stamps WHERE cardId = ?
+                UNION ALL
+                SELECT date, 'free visit' AS kind FROM loyalty_free_visits WHERE cardId = ?
+            ) ORDER BY date DESC, kind
+        `).all(id, id);
+        response.json({ ...card, history });
     });
 }
