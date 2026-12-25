@@ -60,6 +60,53 @@ test("formula names are unique regardless of case", async (t) => {
     assert.equal((await request("POST", "/api/formulas", { name: "Copper Mix 2", parts: [part("8.3", 10)] })).status, 201);
 });
 
+test("formulas can be mixed proportionally with half grams rounded up without persistence", async (t) => {
+    const request = await startApp(t);
+    const created = await request("POST", "/api/formulas", {
+        name: "Mix test", parts: [part("shade-amber", 30), part("shade-indigo", 10)],
+    });
+    const id = created.body.id;
+
+    assert.deepEqual(await request("GET", `/api/formulas/${id}/mix?grams=60`), {
+        status: 200,
+        body: { name: "Mix test", parts: [part("shade-amber", 45), part("shade-indigo", 15)], totalGrams: 60 },
+    });
+    assert.deepEqual(await request("GET", `/api/formulas/${id}/mix?grams=50`), {
+        status: 200,
+        body: { name: "Mix test", parts: [part("shade-amber", 38), part("shade-indigo", 13)], totalGrams: 51 },
+    });
+    assert.equal((await request("GET", `/api/formulas/${id}/mix?grams=1`)).status, 200);
+    assert.equal((await request("GET", `/api/formulas/${id}/mix?grams=1000`)).status, 200);
+    assert.deepEqual((await request("GET", "/api/formulas")).body, [{
+        id, name: "Mix test", parts: [part("shade-amber", 30), part("shade-indigo", 10)], totalGrams: 40,
+    }]);
+});
+
+test("mix grams are validated and missing formulas return 404", async (t) => {
+    const request = await startApp(t);
+    const id = (await request("POST", "/api/formulas", {
+        name: "Mix validation", parts: [part("shade-amber", 30), part("shade-indigo", 10)],
+    })).body.id;
+    for (const [query, error] of [
+        ["?grams=0", "grams must be at least 1"],
+        ["?grams=1001", "grams must be at most 1000"],
+        ["", "grams is required"],
+        ["?grams=2.5", "grams must be a whole number"],
+    ]) {
+        assert.deepEqual(await request("GET", `/api/formulas/${id}/mix${query}`), {
+            status: 400, body: { error },
+        });
+    }
+
+    const deletedId = (await request("POST", "/api/formulas", {
+        name: "Deleted mix", parts: [part("shade-amber", 1)],
+    })).body.id;
+    assert.equal((await request("DELETE", `/api/formulas/${deletedId}`)).status, 204);
+    assert.deepEqual(await request("GET", `/api/formulas/${deletedId}/mix?grams=60`), {
+        status: 404, body: { error: "Formula not found" },
+    });
+});
+
 test("formulas can be deleted and missing formulas return 404", async (t) => {
     const request = await startApp(t);
     const id = (await request("POST", "/api/formulas", { name: "Delete me", parts: [part("7.4", 30)] })).body.id;
