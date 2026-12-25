@@ -45,6 +45,29 @@ export function routes(api, db) {
         response.status(201).json({ id, name, parts, totalGrams: parts.reduce((total, part) => total + part.grams, 0) });
     });
 
+    api.get("/formulas/:id/mix", (request, response) => {
+        const id = readId(request.params, "id");
+        const queryGrams = request.query.grams;
+        const grams = readWholeNumber(
+            queryGrams === undefined ? {} : { grams: Number(queryGrams) },
+            "grams",
+            { min: 1, max: 1000 },
+        );
+        const formula = db.prepare("SELECT id, name FROM formulas WHERE id = ?").get(id);
+        if (!formula) throw notFound("Formula not found");
+        const parts = db.prepare("SELECT shade, grams FROM formula_parts WHERE formulaId = ? ORDER BY position").all(id);
+        const originalTotal = parts.reduce((total, part) => total + part.grams, 0);
+        const mixedParts = parts.map((part) => ({
+            shade: part.shade,
+            grams: Math.floor((part.grams * grams / originalTotal) + 0.5),
+        }));
+        response.json({
+            name: formula.name,
+            parts: mixedParts,
+            totalGrams: mixedParts.reduce((total, part) => total + part.grams, 0),
+        });
+    });
+
     api.delete("/formulas/:id", (request, response) => {
         const id = readId(request.params, "id");
         const result = db.prepare("DELETE FROM formulas WHERE id = ?").run(id);
