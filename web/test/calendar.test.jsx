@@ -53,10 +53,16 @@ describe("Calendar module", () => {
         expect(await screen.findByRole("link", { name: "Book on this day" })).toHaveAttribute("href", "/book?date=2027-01-04");
     });
 
-    it("shows that day's free times after choosing a service and person", async () => {
-        request.mockReset().mockResolvedValueOnce([]).mockResolvedValueOnce([]);
-        renderApp("/book?date=2027-01-04", { modules: [calendarModule, bookingModule] });
-        expect(await screen.findByRole("heading", { name: "Book a visit" })).toBeInTheDocument();
+    it("shows that day's free times on the booking page", async () => {
+        request.mockReset().mockImplementation((_method, path) => {
+            if (path === "/services") return Promise.resolve([{ id: 4, name: "Beard trim", minutes: 20, priceCents: 1500 }]);
+            if (path === "/staff") return Promise.resolve([{ id: 8, name: "Luz North", title: "Stylist" }]);
+            if (path.includes("free-days")) return Promise.resolve(Array.from({ length: 7 }, (_, index) => ({ date: `2027-01-${String(index + 4).padStart(2, "0")}`, state: index === 0 ? "open" : "closed", count: index === 0 ? 2 : 0 })));
+            return Promise.resolve(["10:30"]);
+        });
+        renderApp("/book?service=4&staff=8&date=2027-01-04", { modules: [calendarModule, bookingModule] });
+        expect(await screen.findByRole("heading", { name: "Free times on Monday 4 January" })).toBeInTheDocument();
+        expect(await screen.findByRole("link", { name: "10:30" })).toBeInTheDocument();
     });
 
     it("renders ordered person columns, hours and positioned visits", async () => {
