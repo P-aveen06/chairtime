@@ -5,7 +5,9 @@ import ActionButton from "../../components/ActionButton.jsx";
 import DataTable from "../../components/DataTable.jsx";
 import Field from "../../components/Field.jsx";
 import Notice from "../../components/Notice.jsx";
-import { formatDay, minutesOf, todayText } from "../../dates.js";
+import { Link } from "react-router";
+import { addDays, formatDay, minutesOf, todayText } from "../../dates.js";
+import { centsToText } from "../../format.js";
 import PersonColumn from "./PersonColumn.jsx";
 import { useLoad } from "../../hooks/use-load.js";
 
@@ -23,8 +25,15 @@ function CalendarPage() {
     const hours = Math.max(9, Math.ceil(lastHour / 60)) - firstHour + 1;
     return <section>
         <h1>{formatDay(selected)}</h1>
+        {day ? <p className="day-numbers"><span><strong>{day.visitCount}</strong> {day.visitCount === 1 ? "visit" : "visits"}</span><span><strong>{centsToText(day.expectedCents)}</strong> expected</span><span><strong>{day.hereCount}</strong> here now</span></p> : null}
         <Notice>{error?.message}</Notice>
-        <Field label="Day to show" name="date" type="date" value={selected} onChange={(date) => { void navigate(`/calendar?date=${encodeURIComponent(date)}`); }} />
+        <div className="calendar-bar">
+            <Link className="button secondary" to={`/calendar?date=${encodeURIComponent(addDays(selected, -1))}`}>Previous day</Link>
+            <Link className="button secondary" to="/calendar">Today</Link>
+            <Link className="button secondary" to={`/calendar?date=${encodeURIComponent(addDays(selected, 1))}`}>Next day</Link>
+            <Field label="Day to show" name="date" type="date" value={selected} onChange={(date) => { void navigate(`/calendar?date=${encodeURIComponent(date)}`); }} />
+            <Link className="button primary" to={`/book?date=${encodeURIComponent(selected)}`}>Book on this day</Link>
+        </div>
         {day && people.length === 0 ? <DataTable columns={[]} rows={[]} emptyText="No staff yet" emptyHint="Add the people who work here on the Staff page. Each one gets a column." /> : null}
         {day && people.length > 0 ? <div className="calendar" style={{ "--people": people.length, "--hours": hours }}>
             <div className="calendar-hours" aria-hidden="true">{Array.from({ length: hours }, (_, index) => <span key={index}>{String(firstHour + index).padStart(2, "0")}:00</span>)}</div>
