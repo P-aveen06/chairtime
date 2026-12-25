@@ -50,3 +50,67 @@ test("stamping a missing loyalty card returns not found", async (t) => {
     });
     assert.equal((await request("POST", "/api/loyalty-cards/not-an-id/stamps", { date: "2027-01-04" })).status, 404);
 });
+
+async function createCardWithStamps(request, count) {
+    const created = await request("POST", "/api/loyalty-cards", { holder: "Marlowe Finch" });
+    for (let day = 1; day <= count; day += 1) {
+        await request("POST", `/api/loyalty-cards/${created.body.id}/stamps`, { date: `2027-01-${String(day).padStart(2, "0")}` });
+    }
+    return created.body.id;
+}
+
+test("lists unused stamps and available free visits", async (t) => {
+    const request = await startApp(t);
+    await createCardWithStamps(request, 9);
+    assert.deepEqual((await request("GET", "/api/loyalty-cards")).body[0], {
+        id: 1, holder: "Marlowe Finch", stamps: 9, freeVisits: 0,
+    });
+    await request("POST", "/api/loyalty-cards/1/stamps", { date: "2027-01-10" });
+    assert.deepEqual((await request("GET", "/api/loyalty-cards")).body[0], {
+        id: 1, holder: "Marlowe Finch", stamps: 10, freeVisits: 1,
+    });
+});
+
+test("redeems ten stamps without deleting stamp history", async (t) => {
+    const request = await startApp(t);
+    await createCardWithStamps(request, 10);
+    assert.deepEqual(await request("POST", "/api/loyalty-cards/1/free-visits", { date: "2027-03-01" }), {
+        status: 201, body: { id: 1, holder: "Marlowe Finch", stamps: 0, freeVisits: 0 },
+    });
+    const card = (await request("GET", "/api/loyalty-cards/1")).body;
+    assert.equal(card.history.length, 11);
+    assert.equal(card.history[0].kind, "free visit");
+    assert.equal(card.history[1].kind, "stamp");
+});
+
+test("rejects redemption below ten stamps without changing the card", async (t) => {
+    const request = await startApp(t);
+    await createCardWithStamps(request, 9);
+    assert.deepEqual(await request("POST", "/api/loyalty-cards/1/free-visits", { date: "2027-03-01" }), {
+        status: 409, body: { error: "Not enough stamps" },
+    });
+    assert.deepEqual((await request("GET", "/api/loyalty-cards/1")).body, {
+        id: 1, holder: "Marlowe Finch", stamps: 9, freeVisits: 0,
+        history: Array.from({ length: 9 }, (_, index) => ({ date: `2027-01-${String(9 - index).padStart(2, "0")}`, kind: "stamp" })),
+    });
+});
+
+test("validates redemption dates and missing cards", async (t) => {
+    const request = await startApp(t);
+    assert.equal((await request("POST", "/api/loyalty-cards/1/free-visits", { date: "2027-02-30" })).status, 400);
+    assert.deepEqual(await request("POST", "/api/loyalty-cards/999/free-visits", { date: "2027-03-01" }), {
+        status: 404, body: { error: "Card not found" },
+    });
+});
+
+test("individual loyalty card history is newest first", async (t) => {
+    const request = await startApp(t);
+    await createCardWithStamps(request, 10);
+    await request("POST", "/api/loyalty-cards/1/free-visits", { date: "2027-03-01" });
+    const history = (await request("GET", "/api/loyalty-cards/1")).body.history;
+    assert.deepEqual(history.map(({ date, kind }) => [date, kind]), [
+        ["2027-03-01", "free visit"],
+        ...Array.from({ length: 10 }, (_, index) => [`2027-01-${String(10 - index).padStart(2, "0")}`, "stamp"]),
+    ]);
+    assert.deepEqual(await request("GET", "/api/loyalty-cards/999"), { status: 404, body: { error: "Card not found" } });
+});
