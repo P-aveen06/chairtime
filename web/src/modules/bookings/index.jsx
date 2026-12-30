@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
 import { request } from "../../api.js";
 import ActionButton from "../../components/ActionButton.jsx";
@@ -55,6 +55,16 @@ function BookingsPage() {
     const [bookings, setBookings] = useState(() => recentBookings);
     const [tableError, setTableError] = useState(null);
     const [result, setResult] = useState(null);
+
+    useEffect(() => {
+        let active = true;
+        Promise.resolve(request("GET", "/bookings")).then((rows) => {
+            if (!active || !Array.isArray(rows)) return;
+            recentBookings = rows;
+            setBookings(rows);
+        }).catch(setTableError);
+        return () => { active = false; };
+    }, []);
 
     const refreshBookings = useCallback(async (date) => {
         const rows = await request("GET", `/bookings?date=${encodeURIComponent(date)}`);

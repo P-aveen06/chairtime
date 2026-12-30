@@ -296,6 +296,18 @@ describe("Bookings module", () => {
         expect(await screen.findByText(label)).toBeInTheDocument();
     });
 
+    it("refreshes the bookings list when returning from payments", async () => {
+        request.mockReset().mockImplementation((_method, path) => {
+            if (path === "/clients") return Promise.resolve([client]);
+            if (path === "/staff") return Promise.resolve([member]);
+            if (path === "/services") return Promise.resolve([service]);
+            if (path === "/bookings") return Promise.resolve([booking]);
+            return Promise.resolve([]);
+        });
+        renderApp("/bookings", { modules: [bookingsModule] });
+        expect(await screen.findByRole("link", { name: client.name })).toHaveAttribute("href", "/bookings/44");
+    });
+
     it("shows the API message for an unknown appointment in a Notice", async () => {
         request.mockReset().mockRejectedValue(new Error("Booking not found"));
         renderApp("/bookings/99", { modules: [bookingsModule] });
