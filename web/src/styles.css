@@ -4,6 +4,9 @@
     box-sizing: border-box;
 }
 
+.card > .choice-cards { margin: 1rem 0 }
+.card .form { margin: 0; padding: 0; border: 0 }
+
 .row-actions {
     display: flex;
     flex-wrap: wrap;
@@ -635,6 +638,8 @@ a.button {
 .move-visit > :is(h2, h3, p) { margin: 0 }
 .visually-hidden { position: absolute; overflow: hidden; width: 1px; height: 1px; clip-path: inset(50%); white-space: nowrap }
 .times { display: grid; grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr)); gap: 0.5rem }
+.client-search { margin-bottom: 1rem }
+.book-client-form { margin-top: 1.5rem }
 
 @media (min-width: 60rem) {
     .with-side {
