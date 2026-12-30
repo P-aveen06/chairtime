@@ -4,6 +4,13 @@
     box-sizing: border-box;
 }
 
+.row-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin: 1rem 0;
+}
+
 body {
     margin: 0;
     background: var(--bg);
@@ -623,6 +630,11 @@ a.button {
     place-items: center;
     text-decoration: none;
 }
+
+.move-visit { display: grid; gap: 1rem }
+.move-visit > :is(h2, h3, p) { margin: 0 }
+.visually-hidden { position: absolute; overflow: hidden; width: 1px; height: 1px; clip-path: inset(50%); white-space: nowrap }
+.times { display: grid; grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr)); gap: 0.5rem }
 
 @media (min-width: 60rem) {
     .with-side {
