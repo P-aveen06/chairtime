@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useState } from "react";
-import { useNavigate, useParams, useSearchParams } from "react-router";
+import { useCallback } from "react";
+import { useNavigate, useSearchParams } from "react-router";
 import { request } from "../../api.js";
-import ActionButton from "../../components/ActionButton.jsx";
 import DataTable from "../../components/DataTable.jsx";
 import Field from "../../components/Field.jsx";
 import Notice from "../../components/Notice.jsx";
 import { Link } from "react-router";
+import VisitPage from "../bookings/VisitPage.jsx";
 import { addDays, formatDay, minutesOf, todayText } from "../../dates.js";
 import { centsToText } from "../../format.js";
 import PersonColumn from "./PersonColumn.jsx";
@@ -40,21 +40,6 @@ function CalendarPage() {
             {people.map((person) => <PersonColumn key={person.id} person={person} firstHour={firstHour} lastHour={firstHour + hours} />)}
         </div> : null}
     </section>;
-}
-
-function VisitPage() {
-    const { id } = useParams();
-    const navigate = useNavigate();
-    const [visit, setVisit] = useState(null);
-    const [error, setError] = useState(null);
-    useEffect(() => { request("GET", `/bookings/${id}`).then(setVisit).catch(setError); }, [id]);
-    async function markHere() {
-        try {
-            const updated = await request("POST", `/bookings/${id}/status`, { status: "arrived" });
-            setVisit(updated);
-        } catch (nextError) { setError(nextError); }
-    }
-    return <section><h1>Visit</h1><Notice>{error?.message}</Notice>{visit ? <><h2>{visit.serviceName} with {visit.staffName}</h2><p>{visit.clientName}, {visit.start}</p>{visit.status === "booked" ? <ActionButton onClick={markHere} onError={setError}>Client is here</ActionButton> : null}<ActionButton variant="secondary" onClick={() => navigate(`/calendar?date=${encodeURIComponent(visit.date)}`)}>Back to calendar</ActionButton></> : null}</section>;
 }
 
 export default { menu: { label: "Calendar", to: "/calendar", order: 1 }, routes: [{ path: "/calendar", element: <CalendarPage /> }, { path: "/bookings/:id", element: <VisitPage /> }] };

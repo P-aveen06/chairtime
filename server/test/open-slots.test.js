@@ -120,4 +120,6 @@ test("open-slots retains its response with and without movingId", async (t) => {
     const booking = (await request("POST", "/api/bookings", { clientId: client.id, staffId: staff.id, serviceId: service.id, date: "2027-01-04", start: "09:00" })).body;
     assert.deepEqual((await request("GET", path(staff.id, service.id))).body, ["09:30"]);
     assert.deepEqual((await request("GET", `${path(staff.id, service.id)}&movingId=${booking.id}`)).body, ["09:00", "09:15", "09:30"]);
+    assert.deepEqual((await request("GET", path(staff.id, service.id))).body, ["09:30"]);
+    assert.equal((await request("GET", `${path(staff.id, service.id)}&movingId=1.5`)).status, 400);
 });

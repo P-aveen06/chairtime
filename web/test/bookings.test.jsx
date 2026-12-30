@@ -1,6 +1,7 @@
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import bookingsModule from "../src/modules/bookings/index.jsx";
+import calendarModule from "../src/modules/calendar/index.jsx";
 import { renderApp } from "./support.jsx";
 
 vi.mock("../src/api.js", () => ({ request: vi.fn() }));
@@ -139,5 +140,51 @@ describe("Bookings module", () => {
         request.mockRejectedValueOnce(new Error("Cancel failed"));
         fireEvent.click(await screen.findByRole("button", { name: "Cancel booking 10:00" }));
         expect(await screen.findByRole("alert")).toHaveTextContent("Cancel failed");
+    });
+
+    it("places the move panel after the visit details with its date, person and free times", async () => {
+        request.mockReset().mockImplementation((_method, path) => {
+            if (path === "/bookings/44") return Promise.resolve(booking);
+            if (path === "/staff") return Promise.resolve([member, { id: 23, name: "Rowan Test", title: "Stylist", active: true }]);
+            if (path.includes("open-slots")) return Promise.resolve(["10:00", "11:00"]);
+            return Promise.resolve({});
+        });
+        renderApp("/bookings/44", { modules: [calendarModule] });
+        const panel = await screen.findByRole("heading", { name: "Move this visit" });
+        expect(panel.compareDocumentPosition(screen.getByLabelText("New day")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(panel.compareDocumentPosition(screen.getByLabelText("With")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(panel.compareDocumentPosition(screen.getByRole("heading", { name: "Free times" })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(screen.getByLabelText("New day")).toHaveValue(booking.date);
+        expect(screen.getByLabelText("With")).toHaveValue(member.name);
+        expect(await screen.findByRole("button", { name: "Move to 10:00" })).toBeInTheDocument();
+        fireEvent.change(screen.getByLabelText("With"), { target: { value: "Rowan Test" } });
+        await waitFor(() => expect(request).toHaveBeenCalledWith("GET", "/staff/23/open-slots?date=2027-01-04&serviceId=33&movingId=44"));
+        expect(await screen.findByRole("button", { name: "Move to 11:00" })).toBeInTheDocument();
+        expect(request).toHaveBeenCalledWith("GET", "/staff/22/open-slots?date=2027-01-04&serviceId=33&movingId=44");
+        fireEvent.change(screen.getByLabelText("New day"), { target: { value: "" } });
+        expect(await screen.findByText("No free times on this day.")).toBeInTheDocument();
+        expect(request).not.toHaveBeenCalledWith("GET", expect.stringContaining("date=&serviceId"));
+    });
+
+    it("moves a booked visit and reloads its refreshed date and time", async () => {
+        const moved = { ...booking, date: "2027-01-05", start: "11:00", end: "11:45", staffId: 23, staffName: "Rowan Test" };
+        request.mockReset().mockImplementation((_method, path) => {
+            if (path === "/bookings/44") return Promise.resolve(request.mock.calls.filter(([method, calledPath]) => method === "GET" && calledPath === path).length === 1 ? booking : moved);
+            if (path === "/staff") return Promise.resolve([{ id: 22, name: member.name }, { id: 23, name: "Rowan Test" }]);
+            if (path.includes("open-slots")) return Promise.resolve(["11:00"]);
+            return Promise.resolve({});
+        });
+        renderApp("/bookings/44", { modules: [calendarModule] });
+        fireEvent.click(await screen.findByRole("button", { name: "Move to 11:00" }));
+        expect(request).toHaveBeenCalledWith("POST", "/bookings/44/move", { date: booking.date, start: "11:00", staffId: 22 });
+        expect(await screen.findByText(/Tuesday 5 January 11:00 to 11:45/)).toBeInTheDocument();
+        expect(request.mock.calls.filter(([method, path]) => method === "GET" && path === "/bookings/44")).toHaveLength(2);
+    });
+
+    it.each(["cancelled", "done"])("does not show the move panel for a %s visit", async (status) => {
+        request.mockReset().mockResolvedValue({ ...booking, status });
+        renderApp("/bookings/44", { modules: [calendarModule] });
+        await screen.findByText(/Nina Test/);
+        expect(screen.queryByText("Move this visit")).not.toBeInTheDocument();
     });
 });
