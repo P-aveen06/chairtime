@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
 import { request } from "../../api.js";
 import ActionButton from "../../components/ActionButton.jsx";
@@ -6,6 +6,9 @@ import DataTable from "../../components/DataTable.jsx";
 import Field from "../../components/Field.jsx";
 import Form from "../../components/Form.jsx";
 import { useLoad } from "../../hooks/use-load.js";
+import VisitPage from "./VisitPage.jsx";
+
+let recentBookings = [];
 
 function DayBookingsPage() {
     const [bookings, setBookings] = useState(null);
@@ -24,7 +27,7 @@ function DayBookingsPage() {
     }
 
     const columns = [
-        { header: "Client", render: (booking) => booking.clientName },
+        { header: "Client", render: (booking) => <Link to={`/bookings/${booking.id}`}>{booking.clientName}</Link> },
         { header: "Staff member", render: (booking) => booking.staffName },
         { header: "Service", render: (booking) => booking.serviceName },
         { header: "Time", render: (booking) => `${booking.start} to ${booking.end}` },
@@ -49,12 +52,23 @@ function BookingsPage() {
     const { data: clients = [], error: clientsError } = useLoad(loadClients, []);
     const { data: staff = [], error: staffError } = useLoad(loadStaff, []);
     const { data: services = [], error: servicesError } = useLoad(loadServices, []);
-    const [bookings, setBookings] = useState([]);
+    const [bookings, setBookings] = useState(() => recentBookings);
     const [tableError, setTableError] = useState(null);
     const [result, setResult] = useState(null);
 
+    useEffect(() => {
+        let active = true;
+        Promise.resolve(request("GET", "/bookings")).then((rows) => {
+            if (!active || !Array.isArray(rows)) return;
+            recentBookings = rows;
+            setBookings(rows);
+        }).catch(setTableError);
+        return () => { active = false; };
+    }, []);
+
     const refreshBookings = useCallback(async (date) => {
         const rows = await request("GET", `/bookings?date=${encodeURIComponent(date)}`);
+        recentBookings = rows;
         setBookings(rows);
     }, []);
 
@@ -77,7 +91,7 @@ function BookingsPage() {
 
     const loadError = clientsError || staffError || servicesError;
     const columns = [
-        { header: "Client", render: (booking) => booking.clientName },
+        { header: "Client", render: (booking) => <Link to={`/bookings/${booking.id}`}>{booking.clientName}</Link> },
         { header: "Staff member", render: (booking) => booking.staffName },
         { header: "Service", render: (booking) => booking.serviceName },
         { header: "Time", render: (booking) => `${booking.start} to ${booking.end}` },
@@ -101,4 +115,4 @@ function BookingsPage() {
     </section>;
 }
 
-export default { menu: { label: "Bookings", to: "/bookings", order: 5 }, routes: [{ path: "/bookings", element: <BookingsPage /> }, { path: "/bookings/day", element: <DayBookingsPage /> }] };
+export default { menu: { label: "Bookings", to: "/bookings", order: 5 }, routes: [{ path: "/bookings", element: <BookingsPage /> }, { path: "/bookings/day", element: <DayBookingsPage /> }, { path: "/bookings/:id", element: <VisitPage appointment /> }] };
