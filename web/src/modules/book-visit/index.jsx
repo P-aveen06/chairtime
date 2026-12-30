@@ -64,17 +64,17 @@ function BookingPage() {
     const loadClients = useCallback(() => request("GET", "/clients"), []);
     const { data: services = [], error: serviceError } = useLoad(loadServices, []);
     const { data: staff = [], error: staffError } = useLoad(loadStaff, []);
-    const { data: loadedClients = [], reload } = useLoad(loadClients, []);
+    const { data: loadedClients = [] } = useLoad(loadClients, []);
     const [refreshedClients, setRefreshedClients] = useState(null);
     const clients = refreshedClients ?? loadedClients;
     const reloadClients = useCallback(async () => {
         const currentClients = await request("GET", "/clients");
         setRefreshedClients(currentClients);
-        reload();
-    }, [reload]);
+        return currentClients;
+    }, []);
     const service = services.find((item) => String(item.id) === chosen.service);
     const person = staff.find((item) => String(item.id) === chosen.staff);
-    const client = clients.find((item) => String(item.id) === chosen.client);
+    const client = clients.find((item) => String(item.id) === chosen.client) ?? (String(location.state?.selectedClient?.id) === chosen.client ? location.state.selectedClient : undefined);
     const choices = { ...chosen, service: service ? chosen.service : "", staff: person ? chosen.staff : "", client: client ? chosen.client : "" };
     const openIndex = getOpenIndex(service, person, chosen, client);
     const stepLink = makeStepLink(choices);

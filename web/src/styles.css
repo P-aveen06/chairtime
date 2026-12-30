@@ -4,6 +4,9 @@
     box-sizing: border-box;
 }
 
+.card > .choice-cards { margin: 1rem 0 }
+.card .form { margin: 0; padding: 0; border: 0 }
+
 .row-actions {
     display: flex;
     flex-wrap: wrap;

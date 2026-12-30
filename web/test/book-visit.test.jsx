@@ -127,6 +127,16 @@ describe("Book visit", () => {
         expect(screen.getByText("555-3000")).toBeInTheDocument();
         expect(screen.getByRole("link", { name: "Bookings page" })).toBeInTheDocument();
     });
+    it("shows the client step elements in order and keeps the summary beside it", async () => {
+        setup("/book?service=4&staff=8&date=2027-01-04&start=09%3A00");
+        await screen.findByRole("heading", { name: "For whom?" });
+        const card = document.querySelector(".with-side > .card:first-child");
+        expect([...card.children].filter((element) => ["H2", "H3"].includes(element.tagName)).map((element) => element.textContent)).toEqual(["For whom?", "New here?"]);
+        expect(card.querySelector(".choice-cards")).toBeNull();
+        expect(card.querySelector("form")).toBeInTheDocument();
+        expect(card.nextElementSibling).toHaveClass("visit-summary");
+        expect(screen.queryByRole("heading", { name: "Check" })).not.toBeInTheDocument();
+    });
     it("provides UTC date helpers", () => {
         expect(addDays("2027-01-04", 7)).toBe("2027-01-11");
         expect(mondayOf("2027-01-10")).toBe("2027-01-04");
