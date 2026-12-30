@@ -123,6 +123,36 @@ describe("Book visit", () => {
         fireEvent.click(await screen.findByRole("button", { name: "Add and choose" }));
         expect(await screen.findByRole("alert")).toHaveTextContent("Phone is already used");
     });
+    it("keeps the created client when the refreshed list does not contain it", async () => {
+        const created = { id: 31, name: "Noor Aziz", phone: "555-3000", email: "noor@example.test" };
+        request.mockImplementation((method, path) => {
+            if (path === "/services") return Promise.resolve([service]);
+            if (path === "/staff") return Promise.resolve([person]);
+            if (method === "POST" && path === "/clients") return Promise.resolve(created);
+            if (path === "/clients") return Promise.resolve([]);
+            return Promise.resolve([]);
+        });
+        renderApp("/book?service=4&staff=8&date=2027-01-04&start=09%3A00", { modules: [bookModule] });
+        await screen.findByRole("heading", { name: "For whom?" });
+        fireEvent.change(screen.getByRole("textbox", { name: "New name" }), { target: { value: created.name } });
+        fireEvent.change(screen.getByRole("textbox", { name: "Phone" }), { target: { value: created.phone } });
+        fireEvent.click(screen.getByRole("button", { name: "Add and choose" }));
+        expect(await screen.findByText("Noor Aziz")).toBeInTheDocument();
+        expect(screen.getByText("555-3000")).toBeInTheDocument();
+        expect(window.location.search).toContain("client=31");
+    });
+    it("shows the required-name validation message when submitted empty", async () => {
+        setup("/book?service=4&staff=8&date=2027-01-04&start=09%3A00");
+        request.mockImplementation((method, path) => {
+            if (path === "/services") return Promise.resolve([service]);
+            if (path === "/staff") return Promise.resolve([person]);
+            if (method === "POST" && path === "/clients") return Promise.reject(new Error("name is required"));
+            if (path === "/clients") return Promise.resolve([]);
+            return Promise.resolve([]);
+        });
+        fireEvent.click(await screen.findByRole("button", { name: "Add and choose" }));
+        expect(await screen.findByRole("alert")).toHaveTextContent("name is required");
+    });
     it("shows selected client in the visit and the Check placeholder", async () => {
         const client = { id: 30, name: "Noor Aziz", phone: "555-3000", email: "" };
         setup("/book?service=4&staff=8&date=2027-01-04&start=09%3A00&client=30", [service], [person], [], [client]);

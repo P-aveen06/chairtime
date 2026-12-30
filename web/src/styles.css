@@ -641,9 +641,6 @@ a.button {
 .client-search { margin-bottom: 1rem }
 .book-client-form { margin-top: 1.5rem }
 
-.card > .choice-cards { margin: 1rem 0 }
-.card .form { margin: 0; padding: 0; border: 0 }
-
 @media (min-width: 60rem) {
     .with-side {
         grid-template-columns: minmax(0, 1fr) 19rem;

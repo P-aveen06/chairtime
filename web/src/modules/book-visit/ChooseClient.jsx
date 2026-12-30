@@ -15,7 +15,7 @@ export default function ChooseClient({ clients, choices, reload }) {
     async function addClient(values) {
         const created = await request("POST", "/clients", { name: values.name, phone: values.phone, email: values.email });
         const refreshedClients = await reload();
-        const refreshedClient = refreshedClients.find((client) => client.id === created.id);
+        const refreshedClient = refreshedClients.find((client) => String(client.id) === String(created.id)) ?? created;
         navigate(visitAddress(choices, { client: String(refreshedClient.id) }), { state: { selectedClient: refreshedClient } });
     }
 
