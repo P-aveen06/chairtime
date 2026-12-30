@@ -231,6 +231,17 @@ describe("Bookings module", () => {
         expect(request.mock.calls.filter(([method, path]) => method === "GET" && path === "/bookings/44")).toHaveLength(2);
     });
 
+    it("places row actions after the status and notice, before the visit facts", async () => {
+        request.mockReset().mockImplementation((_method, path) => path === "/bookings/44" ? Promise.resolve({ ...booking, status: "booked" }) : Promise.resolve([]));
+        renderApp("/bookings/44", { modules: [calendarModule] });
+        const actions = await screen.findByRole("button", { name: "Client is here" });
+        const actionsContainer = actions.closest(".row-actions");
+        const lead = screen.getByText("Booked");
+        const facts = screen.getByRole("heading", { name: `${booking.serviceName} with ${booking.staffName}` });
+        expect(lead.compareDocumentPosition(actionsContainer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(actionsContainer.compareDocumentPosition(facts) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
     it("cancels without confirmation and reloads the visit", async () => {
         let status = "booked";
         request.mockReset().mockImplementation((method, path) => {
