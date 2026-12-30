@@ -1,7 +1,6 @@
 import { useCallback, useState } from "react";
 import { request } from "../../api.js";
 import ActionButton from "../../components/ActionButton.jsx";
-import ChoiceField from "../../components/ChoiceField.jsx";
 import Field from "../../components/Field.jsx";
 import Notice from "../../components/Notice.jsx";
 import { useLoad } from "../../hooks/use-load.js";
@@ -32,7 +31,10 @@ export default function MoveVisit({ visit, onMoved }) {
         <h2>Move this visit</h2>
         <Notice>{error?.message}</Notice>
         <Field label="New day" name="date" type="date" value={date} onChange={setDate} />
-        <ChoiceField label="With" name="staffId" choices={staff.map((person) => ({ value: String(person.id), label: person.name }))} value={staffId} onChange={setStaffId} />
+        <Field label="With" name="person" value={staff.find((person) => String(person.id) === staffId)?.name || visit.staffName} suggestions={staff.map((person) => person.name)} onChange={(name) => {
+            const selected = staff.find((person) => person.name === name);
+            if (selected) setStaffId(String(selected.id));
+        }} />
         <h3>Free times</h3>
         <div className="times">
             {slots.length ? slots.map((start) => <ActionButton key={start} aria-label={`Move to ${start}`} onClick={() => move(start)} onError={setError}><span className="visually-hidden">Move to</span>{start}</ActionButton>) : <p>No free times on this day.</p>}

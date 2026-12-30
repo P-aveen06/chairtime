@@ -152,12 +152,12 @@ describe("Bookings module", () => {
         renderApp("/bookings/44", { modules: [calendarModule] });
         const panel = await screen.findByRole("heading", { name: "Move this visit" });
         expect(panel.compareDocumentPosition(screen.getByLabelText("New day")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-        expect(panel.compareDocumentPosition(screen.getByRole("group", { name: "With" })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(panel.compareDocumentPosition(screen.getByLabelText("With")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
         expect(panel.compareDocumentPosition(screen.getByRole("heading", { name: "Free times" })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
         expect(screen.getByLabelText("New day")).toHaveValue(booking.date);
-        expect(await screen.findByLabelText(member.name)).toBeChecked();
+        expect(screen.getByLabelText("With")).toHaveValue(member.name);
         expect(await screen.findByRole("button", { name: "Move to 10:00" })).toBeInTheDocument();
-        fireEvent.click(screen.getByLabelText("Rowan Test"));
+        fireEvent.change(screen.getByLabelText("With"), { target: { value: "Rowan Test" } });
         await waitFor(() => expect(request).toHaveBeenCalledWith("GET", "/staff/23/open-slots?date=2027-01-04&serviceId=33&movingId=44"));
         expect(await screen.findByRole("button", { name: "Move to 11:00" })).toBeInTheDocument();
         expect(request).toHaveBeenCalledWith("GET", "/staff/22/open-slots?date=2027-01-04&serviceId=33&movingId=44");
