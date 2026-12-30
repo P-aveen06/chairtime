@@ -4,6 +4,13 @@
     box-sizing: border-box;
 }
 
+.row-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin: 1rem 0;
+}
+
 body {
     margin: 0;
     background: var(--bg);
