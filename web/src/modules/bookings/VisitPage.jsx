@@ -3,16 +3,18 @@ import { useNavigate, useParams } from "react-router";
 import { request } from "../../api.js";
 import ActionButton from "../../components/ActionButton.jsx";
 import Notice from "../../components/Notice.jsx";
-import { formatDay } from "../../dates.js";
+import { dayTitle, formatDay } from "../../dates.js";
+import { centsToText } from "../../format.js";
+import { Link } from "react-router";
 import { useLoad } from "../../hooks/use-load.js";
 import MoveVisit from "./MoveVisit.jsx";
 
-export default function VisitPage() {
+export default function VisitPage({ appointment = false } = {}) {
     const { id } = useParams();
     const navigate = useNavigate();
     const [error, setError] = useState(null);
     const loadVisit = useCallback(() => Promise.resolve(request("GET", `/bookings/${id}`)), [id]);
-    const { data: visit, reload } = useLoad(loadVisit, [loadVisit]);
+    const { data: visit, error: loadError, reload } = useLoad(loadVisit, [loadVisit]);
 
     async function changeStatus(status) {
         setError(null);
@@ -40,6 +42,24 @@ export default function VisitPage() {
         done: <ActionButton onClick={() => changeStatus("arrived")} onError={setError}>Not done yet</ActionButton>,
         "no-show": <ActionButton onClick={() => changeStatus("booked")} onError={setError}>Client came after all</ActionButton>,
     };
+
+    if (appointment) {
+        const statusLabelsForPage = { booked: "Booked", arrived: "Here now", done: "Done", "no-show": "Didn't come", cancelled: "Cancelled" };
+        return <section>
+            {visit ? <>
+                <h1>{visit.clientName}</h1>
+                <p className="lead">{visit.serviceName} with {visit.staffName} <span className="badge" data-status={visit.status}>{statusLabelsForPage[visit.status] ?? visit.status}</span></p>
+                <dl className="facts card">
+                    <div><dt>Day</dt><dd>{dayTitle(visit.date)}</dd></div>
+                    <div><dt>Time</dt><dd>{visit.start} to {visit.end}</dd></div>
+                    <div><dt>Phone</dt><dd>{visit.clientPhone}</dd></div>
+                    <div><dt>Price</dt><dd>{centsToText(visit.priceCents)}, {visit.paid ? "paid" : "not paid yet"}</dd></div>
+                </dl>
+                <p className="link-row"><Link to={`/clients/${visit.clientId}`}>Open client</Link>{!visit.paid && visit.status !== "cancelled" ? <Link to="/payments">Take the payment</Link> : null}<Link to="/bookings">All bookings</Link></p>
+            </> : null}
+            <Notice>{loadError?.message}</Notice>
+        </section>;
+    }
 
     return <section><h1>Visit</h1><Notice>{error?.message}</Notice>{visit ? <>
         <p>{statusLabels[visit.status] ?? visit.status}</p>

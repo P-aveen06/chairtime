@@ -28,6 +28,14 @@ export function addMinutes(time, minutes) {
     return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
 }
 
+const weekdays = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+export function dayTitle(date) {
+    const value = new Date(`${date}T00:00:00.000Z`);
+    return `${weekdays[value.getUTCDay()]} ${value.getUTCDate()} ${months[value.getUTCMonth()]}`;
+}
+
 export function formatDay(date) {
     return dayText.format(new Date(`${date}T00:00:00.000Z`));
 }

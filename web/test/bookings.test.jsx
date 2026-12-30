@@ -257,6 +257,51 @@ describe("Bookings module", () => {
         expect(screen.queryByRole("button", { name: "Client is here" })).not.toBeInTheDocument();
     });
 
+    it("renders an unpaid appointment with UTC date, facts, badge, and links in order", async () => {
+        const detail = { ...booking, clientName: "Ari Vale", clientPhone: "555-0140", staffName: "Luz North", serviceName: "Beard trim", end: "10:20", priceCents: 1500, paid: 0 };
+        request.mockReset().mockResolvedValue(detail);
+        renderApp("/bookings/44", { modules: [bookingsModule] });
+        const heading = await screen.findByRole("heading", { name: "Ari Vale" });
+        const lead = screen.getByText("Beard trim with Luz North").closest("p");
+        expect(lead).toHaveClass("lead");
+        expect(lead.querySelector(".badge")).toHaveAttribute("data-status", "booked");
+        expect(lead).toHaveTextContent("Booked");
+        const facts = screen.getByText("Monday 4 January").closest("dl");
+        expect(facts).toHaveClass("facts", "card");
+        expect([...facts.querySelectorAll("dt")].map((item) => item.textContent)).toEqual(["Day", "Time", "Phone", "Price"]);
+        expect(facts).toHaveTextContent("10:00 to 10:20");
+        expect(facts).toHaveTextContent("555-0140");
+        expect(facts).toHaveTextContent("15.00, not paid yet");
+        const links = screen.getByText("Open client").closest("p");
+        expect(links).toHaveClass("link-row");
+        expect([...links.querySelectorAll("a")].map((item) => item.textContent)).toEqual(["Open client", "Take the payment", "All bookings"]);
+        expect(heading.compareDocumentPosition(lead) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(lead.compareDocumentPosition(facts) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(facts.compareDocumentPosition(links) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it("shows paid and cancelled appointments without payment links", async () => {
+        for (const [status, paid, label, price] of [["booked", 1, "Booked", "15.00, paid"], ["cancelled", 0, "Cancelled", "15.00, not paid yet"]]) {
+            request.mockReset().mockResolvedValue({ ...booking, status, paid, priceCents: 1500 });
+            renderApp("/bookings/44", { modules: [bookingsModule] });
+            expect(await screen.findByText(label)).toBeInTheDocument();
+            expect(screen.getByText(price)).toBeInTheDocument();
+            expect(screen.queryByText("Take the payment")).not.toBeInTheDocument();
+        }
+    });
+
+    it.each([["booked", "Booked"], ["arrived", "Here now"], ["done", "Done"], ["no-show", "Didn't come"], ["cancelled", "Cancelled"]])("shows the appointment label for %s", async (status, label) => {
+        request.mockReset().mockResolvedValue({ ...booking, status, paid: 0, priceCents: 2800 });
+        renderApp("/bookings/44", { modules: [bookingsModule] });
+        expect(await screen.findByText(label)).toBeInTheDocument();
+    });
+
+    it("shows the API message for an unknown appointment in a Notice", async () => {
+        request.mockReset().mockRejectedValue(new Error("Booking not found"));
+        renderApp("/bookings/99", { modules: [bookingsModule] });
+        expect(await screen.findByRole("alert")).toHaveTextContent("Booking not found");
+    });
+
     it("shows an API error and clears it on the next status action click", async () => {
         let calls = 0;
         request.mockReset().mockImplementation((method, path, body) => {
