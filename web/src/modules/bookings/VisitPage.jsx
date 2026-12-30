@@ -42,10 +42,10 @@ export default function VisitPage() {
     };
 
     return <section><h1>Visit</h1><Notice>{error?.message}</Notice>{visit ? <>
-        <h2>{visit.serviceName} with {visit.staffName}</h2>
-        <p>{visit.clientName}, {formatDay(visit.date)} {visit.start} to {visit.end}</p>
         <p>{statusLabels[visit.status] ?? visit.status}</p>
         <div className="row-actions">{actions[visit.status] ?? null}</div>
+        <h2>{visit.serviceName} with {visit.staffName}</h2>
+        <p>{visit.clientName}, {formatDay(visit.date)} {visit.start} to {visit.end}</p>
         <ActionButton variant="secondary" onClick={() => navigate(`/calendar?date=${encodeURIComponent(visit.date)}`)}>Back to calendar</ActionButton>
         {visit.status === "booked" ? <MoveVisit visit={visit} onMoved={reload} /> : null}
     </> : null}</section>;
