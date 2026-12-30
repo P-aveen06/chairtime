@@ -291,10 +291,11 @@ describe("Bookings module", () => {
         }
     });
 
-    it.each([["booked", "Booked"], ["arrived", "Here now"], ["done", "Done"], ["no-show", "Didn't come"], ["cancelled", "Cancelled"]])("shows the appointment label for %s", async (status, label) => {
+    it.each([["booked", "Booked"], ["arrived", "Here now"], ["done", "Done"], ["no-show", "Didn't come"], ["cancelled", "Cancelled"]])("shows the appointment label and badge status for %s", async (status, label) => {
         request.mockReset().mockResolvedValue({ ...booking, status, paid: 0, priceCents: 2800 });
         renderApp("/bookings/44", { modules: [bookingsModule] });
-        expect(await screen.findByText(label)).toBeInTheDocument();
+        const badge = await screen.findByText(label);
+        expect(badge).toHaveAttribute("data-status", status);
     });
 
     it("refreshes the bookings list when returning from payments", async () => {
@@ -310,13 +311,15 @@ describe("Bookings module", () => {
     });
 
     it("refreshes the booking link after taking payment and returning to bookings", async () => {
+        const ari = { ...client, name: "Ari Vale", phone: "555-0140" };
+        const ariBooking = { ...booking, clientName: ari.name };
         let paid = false;
         request.mockReset().mockImplementation((method, path) => {
-            if (path === "/clients") return Promise.resolve([client]);
+            if (path === "/clients") return Promise.resolve([ari]);
             if (path === "/staff") return Promise.resolve([member]);
             if (path === "/services") return Promise.resolve([service]);
-            if (path === "/bookings" || path.startsWith("/bookings?date=")) return Promise.resolve([{ ...booking, paid: Number(paid) }]);
-            if (path === "/bookings/44") return Promise.resolve({ ...booking, paid: Number(paid), clientPhone: client.phone, priceCents: 1500 });
+            if (path === "/bookings" || path.startsWith("/bookings?date=")) return Promise.resolve([{ ...ariBooking, paid: Number(paid) }]);
+            if (path === "/bookings/44") return Promise.resolve({ ...ariBooking, paid: Number(paid), clientPhone: ari.phone, priceCents: 1500 });
             if (path === "/payments?date=2027-01-04") return Promise.resolve({ payments: [] });
             if (method === "POST" && path === "/bookings/44/payment") {
                 paid = true;
@@ -325,13 +328,13 @@ describe("Bookings module", () => {
             return Promise.resolve([]);
         });
         renderApp("/bookings", { modules: [bookingsModule, paymentsModule] });
-        fireEvent.click(await screen.findByRole("link", { name: client.name }));
+        fireEvent.click(await screen.findByRole("link", { name: ari.name }));
         fireEvent.click(await screen.findByRole("link", { name: "Take the payment" }));
         fireEvent.change(screen.getByLabelText("Day"), { target: { value: booking.date } });
         fireEvent.click(screen.getByRole("button", { name: "Show day" }));
-        fireEvent.click(await screen.findByRole("button", { name: `Take payment from ${client.name} ${booking.start}` }));
+        fireEvent.click(await screen.findByRole("button", { name: `Take payment from ${ari.name} ${booking.start}` }));
         fireEvent.click(screen.getByRole("link", { name: "Bookings" }));
-        expect(await screen.findByRole("link", { name: client.name })).toHaveAttribute("href", "/bookings/44");
+        expect(await screen.findByRole("link", { name: ari.name })).toHaveAttribute("href", "/bookings/44");
         expect(request.mock.calls.filter(([method, path]) => method === "GET" && path === "/bookings")).toHaveLength(2);
     });
 
