@@ -91,11 +91,12 @@ describe("Book visit", () => {
     it("adds a client, reloads the list before navigating, and shows API errors", async () => {
         const created = { id: 30, name: "Noor Aziz", phone: "555-3000", email: "noor@example.test" };
         let clientGets = 0;
+        const clientCalls = [];
         request.mockImplementation((method, path) => {
             if (path === "/services") return Promise.resolve([service]);
             if (path === "/staff") return Promise.resolve([person]);
-            if (method === "POST" && path === "/clients") return Promise.resolve(created);
-            if (path === "/clients") { clientGets += 1; return Promise.resolve(clientGets > 1 ? [created] : []); }
+            if (method === "POST" && path === "/clients") { clientCalls.push("POST"); return Promise.resolve(created); }
+            if (path === "/clients") { clientCalls.push("GET"); clientGets += 1; return Promise.resolve(clientGets > 1 ? [created] : []); }
             return Promise.resolve([]);
         });
         renderApp("/book?service=4&staff=8&date=2027-01-04&start=09%3A00", { modules: [bookModule] });
@@ -107,6 +108,9 @@ describe("Book visit", () => {
         expect(await screen.findByText("Noor Aziz")).toBeInTheDocument();
         expect(clientGets).toBeGreaterThan(1);
         expect(window.location.search).toContain("client=30");
+        expect(screen.getByText("Noor Aziz")).toBeInTheDocument();
+        expect(screen.getByText("555-3000")).toBeInTheDocument();
+        expect(clientCalls).toEqual(["GET", "POST", "GET"]);
 
         setup("/book?service=4&staff=8&date=2027-01-04&start=09%3A00");
         request.mockImplementation((method, path) => {

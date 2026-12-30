@@ -8,8 +8,8 @@ import { visitAddress } from "./visit-address.js";
 export default function ChooseClient({ clients, choices, reload }) {
     const [query, setQuery] = useState("");
     const navigate = useNavigate();
-    const normalized = query.toLocaleLowerCase();
-    const matches = clients.filter((client) => client.name.toLocaleLowerCase().includes(normalized) || client.phone.toLocaleLowerCase().includes(normalized));
+    const normalized = query.toLowerCase();
+    const matches = clients.filter((client) => client.name.toLowerCase().includes(normalized) || client.phone.toLowerCase().includes(normalized));
     const shown = matches.slice(0, 8);
 
     async function addClient(values) {
