@@ -8,6 +8,8 @@ import Form from "../../components/Form.jsx";
 import { useLoad } from "../../hooks/use-load.js";
 import VisitPage from "./VisitPage.jsx";
 
+let recentBookings = [];
+
 function DayBookingsPage() {
     const [bookings, setBookings] = useState(null);
     const [error, setError] = useState(null);
@@ -50,12 +52,13 @@ function BookingsPage() {
     const { data: clients = [], error: clientsError } = useLoad(loadClients, []);
     const { data: staff = [], error: staffError } = useLoad(loadStaff, []);
     const { data: services = [], error: servicesError } = useLoad(loadServices, []);
-    const [bookings, setBookings] = useState([]);
+    const [bookings, setBookings] = useState(() => recentBookings);
     const [tableError, setTableError] = useState(null);
     const [result, setResult] = useState(null);
 
     const refreshBookings = useCallback(async (date) => {
         const rows = await request("GET", `/bookings?date=${encodeURIComponent(date)}`);
+        recentBookings = rows;
         setBookings(rows);
     }, []);
 
