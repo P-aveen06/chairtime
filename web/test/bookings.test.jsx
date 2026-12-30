@@ -187,4 +187,90 @@ describe("Bookings module", () => {
         await screen.findByText(/Nina Test/);
         expect(screen.queryByText("Move this visit")).not.toBeInTheDocument();
     });
+
+    it.each([
+        ["booked", "Booked", ["Client is here", "Client didn't come", "Cancel this visit"]],
+        ["arrived", "Here now", ["Visit is done", "Not here yet"]],
+        ["done", "Done", ["Not done yet"]],
+        ["no-show", "Didn't come", ["Client came after all"]],
+        ["cancelled", "Cancelled", []],
+    ])("shows only the %s visit actions", async (status, label, allowed) => {
+        request.mockReset().mockImplementation((_method, path) => {
+            if (path === "/bookings/44") return Promise.resolve({ ...booking, status });
+            if (path === "/staff") return Promise.resolve([member]);
+            if (path.includes("open-slots")) return Promise.resolve([]);
+            return Promise.resolve([]);
+        });
+        renderApp("/bookings/44", { modules: [calendarModule] });
+        expect(await screen.findByText(label)).toBeInTheDocument();
+        const actionNames = ["Client is here", "Client didn't come", "Cancel this visit", "Visit is done", "Not here yet", "Not done yet", "Client came after all"];
+        for (const name of actionNames) {
+            if (allowed.includes(name)) expect(screen.getByRole("button", { name })).toBeInTheDocument();
+            else expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
+        }
+    });
+
+    it.each([
+        ["Client is here", "booked", "arrived", "Here now"],
+        ["Visit is done", "arrived", "done", "Done"],
+        ["Not here yet", "arrived", "booked", "Booked"],
+        ["Not done yet", "done", "arrived", "Here now"],
+        ["Client didn't come", "booked", "no-show", "Didn't come"],
+        ["Client came after all", "no-show", "booked", "Booked"],
+    ])("changes status with %s and reloads the visit", async (button, initialStatus, nextStatus, nextLabel) => {
+        let status = initialStatus;
+        request.mockReset().mockImplementation((method, path, body) => {
+            if (method === "GET" && path === "/bookings/44") return Promise.resolve({ ...booking, status });
+            if (method === "POST") { status = body.status; return Promise.resolve({}); }
+            return Promise.resolve([]);
+        });
+        renderApp("/bookings/44", { modules: [calendarModule] });
+        fireEvent.click(await screen.findByRole("button", { name: button }));
+        await waitFor(() => expect(request).toHaveBeenCalledWith("POST", "/bookings/44/status", { status: nextStatus }));
+        expect(await screen.findByText(nextLabel)).toBeInTheDocument();
+        expect(request.mock.calls.filter(([method, path]) => method === "GET" && path === "/bookings/44")).toHaveLength(2);
+    });
+
+    it("places row actions after the status and notice, before the visit facts", async () => {
+        request.mockReset().mockImplementation((_method, path) => path === "/bookings/44" ? Promise.resolve({ ...booking, status: "booked" }) : Promise.resolve([]));
+        renderApp("/bookings/44", { modules: [calendarModule] });
+        const actions = await screen.findByRole("button", { name: "Client is here" });
+        const actionsContainer = actions.closest(".row-actions");
+        const lead = screen.getByText("Booked");
+        const facts = screen.getByRole("heading", { name: `${booking.serviceName} with ${booking.staffName}` });
+        expect(lead.compareDocumentPosition(actionsContainer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(actionsContainer.compareDocumentPosition(facts) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it("cancels without confirmation and reloads the visit", async () => {
+        let status = "booked";
+        request.mockReset().mockImplementation((method, path) => {
+            if (method === "GET" && path === "/bookings/44") return Promise.resolve({ ...booking, status });
+            if (method === "POST" && path === "/bookings/44/cancel") { status = "cancelled"; return Promise.resolve({}); }
+            return Promise.resolve([]);
+        });
+        renderApp("/bookings/44", { modules: [calendarModule] });
+        fireEvent.click(await screen.findByRole("button", { name: "Cancel this visit" }));
+        await waitFor(() => expect(request).toHaveBeenCalledWith("POST", "/bookings/44/cancel"));
+        expect(await screen.findByText("Cancelled")).toBeInTheDocument();
+        expect(request.mock.calls.filter(([method, path]) => method === "GET" && path === "/bookings/44")).toHaveLength(2);
+        expect(screen.queryByRole("button", { name: "Client is here" })).not.toBeInTheDocument();
+    });
+
+    it("shows an API error and clears it on the next status action click", async () => {
+        let calls = 0;
+        request.mockReset().mockImplementation((method, path, body) => {
+            if (method === "GET" && path === "/bookings/44") return Promise.resolve({ ...booking, status: "booked" });
+            if (method === "POST" && body?.status) {
+                calls += 1;
+                return calls === 1 ? Promise.reject(new Error("Status update failed")) : Promise.resolve({});
+            }
+            return Promise.resolve([]);
+        });
+        renderApp("/bookings/44", { modules: [calendarModule] });
+        fireEvent.click(await screen.findByRole("button", { name: "Client is here" }));
+        expect(await screen.findByRole("alert")).toHaveTextContent("Status update failed");
+        fireEvent.click(screen.getByRole("button", { name: "Client is here" }));
+        await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
+    });
 });
