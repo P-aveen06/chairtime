@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
 import { Link, useLocation } from "react-router";
 import { request } from "../../api.js";
 import DataTable from "../../components/DataTable.jsx";
@@ -64,9 +64,12 @@ function BookingPage() {
     const loadClients = useCallback(() => request("GET", "/clients"), []);
     const { data: services = [], error: serviceError } = useLoad(loadServices, []);
     const { data: staff = [], error: staffError } = useLoad(loadStaff, []);
-    const { data: clients = [], reload } = useLoad(loadClients, []);
+    const { data: loadedClients = [], reload } = useLoad(loadClients, []);
+    const [refreshedClients, setRefreshedClients] = useState(null);
+    const clients = refreshedClients ?? loadedClients;
     const reloadClients = useCallback(async () => {
-        await request("GET", "/clients");
+        const currentClients = await request("GET", "/clients");
+        setRefreshedClients(currentClients);
         reload();
     }, [reload]);
     const service = services.find((item) => String(item.id) === chosen.service);
