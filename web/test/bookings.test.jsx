@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import bookingsModule from "../src/modules/bookings/index.jsx";
 import calendarModule from "../src/modules/calendar/index.jsx";
+import paymentsModule from "../src/modules/payments/index.jsx";
 import { renderApp } from "./support.jsx";
 
 vi.mock("../src/api.js", () => ({ request: vi.fn() }));
@@ -306,6 +307,32 @@ describe("Bookings module", () => {
         });
         renderApp("/bookings", { modules: [bookingsModule] });
         expect(await screen.findByRole("link", { name: client.name })).toHaveAttribute("href", "/bookings/44");
+    });
+
+    it("refreshes the booking link after taking payment and returning to bookings", async () => {
+        let paid = false;
+        request.mockReset().mockImplementation((method, path) => {
+            if (path === "/clients") return Promise.resolve([client]);
+            if (path === "/staff") return Promise.resolve([member]);
+            if (path === "/services") return Promise.resolve([service]);
+            if (path === "/bookings" || path.startsWith("/bookings?date=")) return Promise.resolve([{ ...booking, paid: Number(paid) }]);
+            if (path === "/bookings/44") return Promise.resolve({ ...booking, paid: Number(paid), clientPhone: client.phone, priceCents: 1500 });
+            if (path === "/payments?date=2027-01-04") return Promise.resolve({ payments: [] });
+            if (method === "POST" && path === "/bookings/44/payment") {
+                paid = true;
+                return Promise.resolve({ totalCents: 1500 });
+            }
+            return Promise.resolve([]);
+        });
+        renderApp("/bookings", { modules: [bookingsModule, paymentsModule] });
+        fireEvent.click(await screen.findByRole("link", { name: client.name }));
+        fireEvent.click(await screen.findByRole("link", { name: "Take the payment" }));
+        fireEvent.change(screen.getByLabelText("Day"), { target: { value: booking.date } });
+        fireEvent.click(screen.getByRole("button", { name: "Show day" }));
+        fireEvent.click(await screen.findByRole("button", { name: `Take payment from ${client.name} ${booking.start}` }));
+        fireEvent.click(screen.getByRole("link", { name: "Bookings" }));
+        expect(await screen.findByRole("link", { name: client.name })).toHaveAttribute("href", "/bookings/44");
+        expect(request.mock.calls.filter(([method, path]) => method === "GET" && path === "/bookings")).toHaveLength(2);
     });
 
     it("shows the API message for an unknown appointment in a Notice", async () => {
